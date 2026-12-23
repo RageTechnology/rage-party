@@ -34,7 +34,8 @@ const room={presence:async o=>{mine={...mine,...o};pn=Date.now();hello()},onPeer
 window.HOSTED=true;
 window.claude={use:n=>n==='user'?Promise.resolve({isOwner:async()=>!player}):ready.then(()=>({db,room})[n]||null)};
 // the join box: a QR code for wherever this copy is hosted
-const url=location.href.split('#')[0]+'#join-'+code,box=document.querySelector('.joinbox'),p=box.querySelector('p');
-if(location.protocol==='file:'){box.querySelector('img').remove();p.textContent='Phones can’t reach this copy yet. Put the folder online first, then open its web link.'}
-else{const q=qrcode(0,'M');q.addData(url);q.make();box.querySelector('img').src=q.createDataURL(8,24);p.textContent='Scan the code, type your name and choose your team. No account needed.'}
+const url=location.href.split('#')[0]+'#join-'+code,off=location.protocol==='file:';let src='';if(!off){const q=qrcode(0,'M');q.addData(url);q.make();src=q.createDataURL(8,24)}
+document.querySelectorAll('.joinbox').forEach(box=>{const p=box.querySelector('p');
+  if(off){box.querySelector('img').remove();p.textContent='Phones can’t reach this copy yet. Put the folder online first, then open its web link.'}
+  else{box.querySelector('img').src=src;p.textContent='Scan the code, type your name and choose your team. No account needed.'}});
 }

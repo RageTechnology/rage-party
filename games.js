@@ -314,7 +314,7 @@ function flash(){const E=$('flash'),b=(f,t,c='',v='')=>`<button data-f="${f}" ${
       ${H.set.map((q,i)=>{const A=Object.entries(H.ans[i]||{}),ok=A.filter(x=>x[1].pts).sort((x,y)=>y[1].pts-x[1].pts),no=A.filter(x=>!x[1].pts),z=FLASH[q],miss=a.filter(p=>!H.ans[i]?.[p.id]);
         return`<article class="fr"><h3>${i+1}. ${esc(z[1])}</h3><p class="fa">${esc(z[2])}</p><div class="vs">${ok.map(([k,x])=>nm(k,' +'+x.pts)).join('')||'<span>Nobody got it</span>'}</div>${no.length?`<p>Wrong: ${no.map(([k,x])=>`${esc(H.who[k].name)} (${esc(z[2+x.m])})`).join(', ')}</p>`:''}${miss.length?`<p>No answer: ${miss.map(p=>esc(p.name)).join(', ')}</p>`:''}</article>`}).join('')}</div>`)}
   const q=fq(),sh=F.phase==='show';
-  setHTML(E,`<div class="fq"><p>${esc(q[0])}, question ${F.i+1} of ${F.n}</p><div class="big">${esc(q[1])}</div>
+  setHTML(E,`<div class="fq"><p>${esc(q[0])}, question ${F.i+1} of ${F.n}${q[7]?'. Hard one!':''}</p><div class="big">${esc(q[1])}</div>
     ${F.phase==='read'?`<div class="fread"><i></i></div><p>${q[6]?'Listen carefully…':'Get your phone ready…'}</p>`:fopts(sh)}
     <p id="fst">${sh?`${F.cnt[0]} of ${F.count} got it right${F.best?`. Fastest: ${esc(F.best[0])}, ${(F.best[1]/1000).toFixed(1)} seconds`:''}`:''}</p>
     <div class="row">${sh?b('next',F.i+1<F.n?'Next question':'Finish','pri')+b('hold',F.hold?'Carry on':'Pause here'):q[6]?b('again','Play the sound again'):''}${b('stop','End the quiz')}</div></div>`);fdial()}
@@ -328,6 +328,7 @@ function flashCard(){const box=(t,b='')=>`<div class="it"><h2>${t}</h2>${b}</div
   if(F.phase==='off')return box('Quick fire quiz','<p>The next game starts soon. Keep this page open and be fast!</p>');
   if(F.phase==='end')return box('That’s the last question!','<p>Watch the big screen for the leaderboard.</p>');
   if(F.phase==='review'){const r=(F.final||[]).find(x=>x[0]===me.pid);return box(r?`You finished ${nth(r[1])} of ${F.final.length}`:'The leaderboard is up!',r?`<p>${r[2].toLocaleString('en')} points, ${r[3]} of ${F.n} right.</p>`:'<p>Look at the big screen.</p>')}
+  if(!fq())return box('Your phone has an older version','<p>Refresh this page once to get the new questions.</p>');
   const q=fq(),top=`<div class="it"><p>Question ${F.i+1} of ${F.n}</p><h2>${esc(q[1])}</h2>${F.phase==='read'?`<p>${q[6]?'Listen to the big screen…':'Options coming…'}</p>`:''}</div>`;
   if(F.phase==='read')return top;
   if(F.phase==='show'){const g=F.got?.[me.pid];return box(g?`Correct! +${g}`:g===0?'Not this time':'No answer',`<p>${esc(q[1])}</p><p>Answer: <b>${esc(q[2])}</b></p>`)}

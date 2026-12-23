@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Rage Technology party</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Krona+One&family=Barlow:wght@500;700&display=swap">
+<style>
+:root{color-scheme:light;--red:#cf1019;--deep:#01040d;--ink:#0a0f1c;--sil:#e4e7ec;--paper:#f6f7f9}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:linear-gradient(#01040dc4,#01040dc4),url(backdrop.jpg) center/cover fixed var(--deep);color:#fff;font:500 17px/1.4 Barlow,Arial,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
+h1,h2,.big{font-family:"Krona One","Arial Black",Arial,sans-serif;font-weight:400;line-height:1.05;margin:0}
+p{margin:0}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px}
+:focus-visible{outline:4px solid #fff;outline-offset:3px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style><link rel="stylesheet" href="games.css"></head><body data-v="home">
+
+<style>
+header{background:#000;border-bottom:4px solid var(--red);padding:8px clamp(16px,3vw,48px);display:flex;flex-wrap:wrap;gap:12px 32px;align-items:center;justify-content:space-between}
+h1{font-size:clamp(21px,2.7vw,42px)}
+.brand{display:flex;align-items:center;gap:clamp(12px,2vw,30px)}.brand img{height:clamp(62px,10vh,96px);display:block}
+#snow{position:fixed;inset:0;overflow:hidden;pointer-events:none}#snow i{position:absolute;top:-12px;border-radius:50%;background:#fff;animation:fall linear infinite}
+main{position:relative}
+.who{display:flex;align-items:center;gap:12px;font-weight:700}
+.who input{width:min(260px,50vw);height:48px;border:0;border-radius:6px;padding:0 14px;background:#fff;color:var(--ink);font-size:18px}
+</style>
+<div id="snow" aria-hidden="true"></div>
+<header style="position:relative">
+  <div class="brand"><img src="logo.png" alt="Rage Technology &amp; Service" width="200" height="100" style="width:auto"><h1 id="ttl" aria-live="polite">End of year party</h1></div>
+  <div class="who"><label for="who">Who’s picking?</label><input id="who" autocomplete="off" maxlength="40" placeholder="Name (optional)"></div>
+</header>
+
+<style>
+main{flex:1 0 auto;display:flex;flex-direction:column;gap:clamp(10px,1.8vh,20px);padding:clamp(12px,2vh,24px) clamp(16px,2vw,36px)}
+#board{flex:1 0 auto;display:grid;gap:clamp(10px,2vh,24px) clamp(10px,1.4vw,26px);grid-template-columns:repeat(var(--c,3),minmax(0,1fr));grid-auto-rows:minmax(110px,1fr)}
+.t{position:relative;border:0;padding:0;background:linear-gradient(90deg,var(--sil) 26%,var(--red) 26%);color:#fff;display:grid;grid-template-columns:26% 1fr;border-radius:8px;
+ -webkit-mask:radial-gradient(circle 13px at 0 50%,#0000 97%,#000) left/51% 100% no-repeat,radial-gradient(circle 13px at 100% 50%,#0000 97%,#000) right/51% 100% no-repeat;
+ mask:radial-gradient(circle 13px at 0 50%,#0000 97%,#000) left/51% 100% no-repeat,radial-gradient(circle 13px at 100% 50%,#0000 97%,#000) right/51% 100% no-repeat;transition:transform .18s,background .18s}
+.t:hover,.t:focus-visible{background:linear-gradient(90deg,#fff 26%,#f0202b 26%);transform:translateY(-5px) rotate(-1.5deg)}
+.t:focus-visible{box-shadow:inset 0 0 0 5px #fff;outline:0}
+.t i{border-right:3px dashed #0a0f1c80;display:grid;place-items:center;font-style:normal}
+.t i svg{width:62%;max-height:80%}
+.t>span{display:grid;place-content:center;text-align:center;gap:2px}
+.t .big{font-size:clamp(34px,min(7vw,12vh),150px);line-height:.95}
+.t small{font-size:clamp(13px,1.3vw,22px);font-weight:700}
+.gone{background:#01040db3;border:3px dashed #ffffff59;border-radius:8px;display:grid;place-content:center;color:#ffffffcc;text-align:center;padding:6px}
+aside{background:var(--paper);color:var(--ink);border-radius:8px;padding:6px 16px;display:flex;align-items:center;gap:6px 20px}
+aside>div{flex:none}
+aside h2{font-size:15px}
+#left{font-size:14px}
+#list{list-style:none;margin:0;padding:0;flex:1;display:flex;flex-wrap:wrap;gap:4px 16px}
+#list li{flex:1 1 150px;display:grid;grid-template-columns:42px 1fr;gap:8px;align-items:center;font-weight:700;font-size:14px;line-height:1.15}
+#list svg{width:42px;display:block}
+#list .won svg{opacity:.3}
+#list .won b{text-decoration:line-through;opacity:.65}
+#list em{display:block;font-style:normal;color:var(--red)}
+.noprize aside{display:none}
+[data-v=play] .brand img,[data-v=intro] .brand img{height:clamp(54px,7.5vh,84px)}
+[data-v=play] header,[data-v=intro] header{padding-block:4px}
+[data-v=play] footer,[data-v=intro] footer{padding-block:6px}
+@media(max-width:700px){aside{display:block;padding:10px 14px}#list{margin-top:8px}#list li{flex-basis:130px}}
+@media(max-width:820px){#board{grid-auto-rows:minmax(104px,auto)}}
+@media(max-width:560px){.t small{display:none}.t i svg{width:78%}.t .big{font-size:32px}}
+</style>
+<style>
+#home{position:relative;flex:1 0 auto;display:flex;flex-direction:column}
+.pick{flex:1;display:grid;place-content:center;justify-items:center;gap:22px;padding:clamp(28px,5vh,60px) 16px;position:relative}
+.pick{grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));place-content:center stretch!important;justify-items:center;gap:34px clamp(30px,5vw,80px)!important;padding-inline:clamp(24px,5vw,80px)!important}
+.fan{position:relative;width:min(640px,100%);height:clamp(200px,38vh,340px)}
+#again{grid-column:1/-1}
+.tk,.fan>div{-webkit-mask:radial-gradient(circle 24px at 0 50%,#0000 97%,#000) left/51% 100% no-repeat,radial-gradient(circle 24px at 100% 50%,#0000 97%,#000) right/51% 100% no-repeat;mask:radial-gradient(circle 24px at 0 50%,#0000 97%,#000) left/51% 100% no-repeat,radial-gradient(circle 24px at 100% 50%,#0000 97%,#000) right/51% 100% no-repeat;border-radius:14px;position:absolute;inset:0}
+.fan>div{background:linear-gradient(90deg,#9aa3b0 27%,#7f0a10 27%);transform:rotate(-7deg)}.fan>div+div{background:linear-gradient(90deg,#c3c9d2 27%,#a50d15 27%);transform:rotate(5deg)}
+.tk{width:100%;height:100%;border:0;padding:0;color:#fff;background:linear-gradient(90deg,var(--sil) 27%,var(--red) 27%);display:grid;grid-template-columns:27% 1fr;transition:transform .2s}
+.tk:hover{transform:scale(1.03) rotate(-1deg)}.tk:focus-visible{outline:0;box-shadow:inset 0 0 0 7px #fff}
+.tk i{display:grid;place-items:center;border-right:4px dashed #0a0f1c80}.tk i svg{width:56%}
+.tk>span{display:grid;place-content:center;justify-items:center;gap:clamp(8px,1.6vh,16px);font-weight:700;font-size:clamp(16px,1.6vw,22px)}
+.tk .big{font-size:clamp(23px,3vw,42px)}
+.tk u{text-decoration:none;background:#fff;color:var(--ink);border-radius:8px;padding:9px 26px;font-size:clamp(17px,1.7vw,23px)}
+#again{background:#000;border:2px solid #ffffffa6;border-radius:8px;padding:8px 22px;font-weight:700}#again:hover{background:#fff;color:var(--ink)}
+.wins{background:var(--paper);color:var(--ink);padding:16px clamp(16px,3vw,48px);display:flex;flex-wrap:wrap;justify-content:center;gap:12px 28px}
+.wins div{flex:1 1 130px;max-width:215px;display:grid;justify-items:center;align-content:start;gap:6px;text-align:center;font-weight:700;line-height:1.2}
+.wins svg{width:78px}
+[data-v=home] main,[data-v=games] main,[data-v=join] main,[data-v=games] #home,[data-v=join] #home,[data-v=games] .who,[data-v=join] .who,[data-v=games] footer .p:not(#gohome),[data-v=games] #edit,[data-v=join] footer,body:not([data-v=games]) #games,body:not([data-v=join]) #join,[data-v=home] .who,[data-v=home] footer .p,[data-v=play] #home,[data-v=intro] #home,[data-v=intro] .who,[data-v=intro] footer .p,[data-v=intro] footer .h,body:not([data-v=intro]) #skip{display:none}
+[data-v=intro] #board{pointer-events:none;z-index:2}
+.face{z-index:1;position:absolute;inset:0;background:var(--paper);color:var(--ink);display:grid;grid-template-columns:44% 1fr;align-items:center;gap:8px;padding:8px 20px;font-weight:700;font-size:clamp(14px,1.6vw,27px);line-height:1.15;text-align:left}
+.face svg{width:100%;max-height:100%}
+.face.no{background:#1b2436;color:#fff}
+@media(max-width:560px){.face{grid-template-columns:1fr;padding:8px 18px}.face span{display:none}}
+</style>
+<section id="home" aria-label="Home">
+  <div class="pick">
+    <div class="fan"><div></div><div></div><button class="tk" id="go"><i id="tree"></i><span><span class="big">Raffle draw</span><span id="hsub"></span><u id="hgo">Start the draw</u></span></button></div>
+    <div class="fan grn"><div></div><div></div><button class="tk" id="goteam"><i><svg viewBox="0 0 60 60"><rect width="60" height="60" rx="8" fill="#0a0f1c"/><path d="M5 5h25v25H5zM30 30h25v25H30z" fill="#46526b"/><circle cx="18" cy="18" r="9" fill="#cf1019" stroke="#fff" stroke-width="2"/><circle cx="42" cy="42" r="9" fill="#12824a" stroke="#fff" stroke-width="2"/></svg></i><span><span class="big">Team games</span><span>Red against Green</span><u>Open the games</u></span></button></div>
+    <button id="again">Start a new raffle draw</button>
+  </div>
+  <div class="wins" id="wins"></div>
+</section>
+<section id="games" aria-label="Team games">
+  <div class="score">
+    <div class="tm R"><b>Red</b><button data-pt="R-1" aria-label="Take a point from Red">−</button><span class="big" id="sR">0</span><button data-pt="R1" aria-label="Give Red a point">+</button></div>
+    <div class="tm G"><button data-pt="G-1" aria-label="Take a point from Green">−</button><span class="big" id="sG">0</span><button data-pt="G1" aria-label="Give Green a point">+</button><b>Green</b></div>
+  </div>
+  <nav class="tabs"><button data-round="1">Round 1: games</button><button data-round="2">Round 2: debate</button><button id="zero">Reset games</button><span id="net"></span><button id="take" hidden>Run the games from this window</button></nav>
+  <div id="r1">
+    <div class="lobby">
+      <div id="tables"></div>
+      <div class="joinbox"><img alt="QR code for the join page" width="180" height="180"><div><h2>Join on your phone</h2><p>Scan the code, sign in to Claude with the account that was invited, then choose your team.</p><p id="roster"></p></div></div>
+    </div>
+    <div id="focus" hidden></div>
+  </div>
+  <div id="r2">
+    <div class="deb"><p id="dh"></p><div class="big" id="dt"></div><div class="sides" id="ds"></div></div>
+    <div class="dbar"><button class="pri" id="dnew">Draw a topic</button><button id="dswap">Swap sides</button>
+      <span class="clock"><button data-min="60">1 min</button><button data-min="120">2 min</button><button data-min="180">3 min</button><b class="big" id="dc">2:00</b><button class="pri" id="dgo">Start timer</button></span>
+      <button data-win="R" class="wr">Red wins (+3)</button><button data-win="G" class="wg">Green wins (+3)</button></div>
+    <form id="own"><label for="ot">Your own topic</label><input id="ot" maxlength="140" autocomplete="off" placeholder="Type a topic for the teams"><button>Use it</button></form>
+  </div>
+</section>
+<section id="join" aria-label="Player screen">
+  <form id="jf"><h2>Join your team</h2><label for="jn">Your name</label><input id="jn" maxlength="24" autocomplete="off" required>
+    <fieldset><legend>Your team</legend><button value="R" class="wr">Red team</button><button value="G" class="wg">Green team</button></fieldset><p id="jm" role="status"></p></form>
+  <div id="pl" hidden></div>
+</section>
+<main>
+  <section id="board" aria-label="Raffle tickets"></section>
+  <aside><div><h2 id="lh">Up for grabs</h2><p id="left"></p></div><ul id="list"></ul></aside>
+</main>
+
+<style>
+footer{position:relative;background:#000;padding:10px clamp(16px,3vw,48px);display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+footer p{flex:1 1 220px}
+footer button,.d button{background:none;border:2px solid #ffffff80;border-radius:6px;padding:6px 16px;font-weight:700}
+footer button:hover{background:#fff;color:var(--ink)}
+footer button:disabled{opacity:.4;pointer-events:none}
+</style>
+<footer>
+  <p id="msg" aria-live="polite"></p>
+  <button id="skip">Skip the shuffle</button>
+  <button id="gohome" class="p">Home</button>
+  <button id="undo" class="p">Put last ticket back</button>
+  <button id="hide" class="p">Hide prizes</button>
+  <button id="edit" class="h">Edit prizes</button>
+  <button id="snd">Sound on</button>
+  <button id="full" class="h">Full screen</button>
+  <button id="new" class="p">New draw</button>
+</footer>
+
+<style>
+dialog{border:0;padding:0;color:inherit}
+#show{width:100vw;height:100%;max-width:none;max-height:none;background:url(backdrop.jpg) center/cover var(--deep);overflow:hidden}
+#show.open:not(.win){background:radial-gradient(#01040d 30%,#01040dcc 60%,#01040d59),url(backdrop.jpg) center/cover}
+#show.win.open{background:var(--paper);color:var(--ink)}
+.st{height:100%;display:grid;place-items:center;position:relative;text-align:center;padding:20px}
+.half{position:absolute;inset:0;margin:auto;width:min(76vw,760px);height:min(44vh,360px);background:linear-gradient(90deg,var(--sil) 14px,var(--red) 14px calc(100% - 14px),var(--sil) 0);color:#fff;border-radius:14px;display:grid;place-content:center;transition:transform .7s cubic-bezier(.5,0,.8,.4)}
+.half .big{font-size:min(26vh,28vw,220px)}
+.half.a{clip-path:polygon(0 0,52% 0,48% 12%,52% 25%,48% 38%,52% 50%,48% 62%,52% 75%,48% 88%,52% 100%,0 100%)}
+.half.b{clip-path:polygon(100% 0,52% 0,48% 12%,52% 25%,48% 38%,52% 50%,48% 62%,52% 75%,48% 88%,52% 100%,100% 100%)}
+.wait .half{animation:sh .13s infinite alternate}
+@keyframes sh{from{transform:rotate(-1.6deg) translateX(-5px)}to{transform:rotate(1.6deg) translateX(5px)}}
+.open .a{transform:translate(-110vw,20vh) rotate(-35deg)}.open .b{transform:translate(110vw,20vh) rotate(35deg)}
+#res{visibility:hidden;display:grid;justify-items:center;gap:clamp(10px,2vh,20px);max-width:1000px}
+.open #res{visibility:visible;animation:pop .5s .15s backwards cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(.3);opacity:0}}
+#res svg{width:min(70vw,58vh,520px)}
+#res p{font-size:clamp(20px,2.4vw,32px);font-weight:700}
+#res .big{font-size:clamp(26px,4.2vw,60px)}
+#next{background:var(--ink);color:#fff;border:0;border-radius:8px;padding:12px 34px;font-size:20px;font-weight:700;margin-top:6px}
+#show:not(.win) #next{background:#fff;color:var(--ink)}
+.cf{position:absolute;top:-30px;width:14px;height:22px;pointer-events:none;animation:fall linear forwards}
+@keyframes fall{to{transform:translate(var(--x),110vh) rotate(var(--r))}}
+@media (prefers-reduced-motion:reduce){.open .half,.cf{display:none}}
+.d{width:min(560px,92vw);border-radius:12px;background:#fff;color:var(--ink);padding:26px}
+.d::backdrop{background:#01040dcc}
+.d form{display:grid;gap:12px}.d label{font-weight:700}
+.d textarea,.d input{width:100%;border:2px solid #0a0f1c66;border-radius:6px;padding:10px;background:#fff;font-size:17px}
+.d :focus-visible{outline-color:var(--red)}
+.d div{display:flex;gap:10px;flex-wrap:wrap}
+.d button{border-color:var(--ink)}.d button[type=submit]{background:var(--red);border-color:var(--red);color:#fff}
+</style>
+<dialog id="show" aria-label="Ticket result"><div class="st">
+  <div id="res" aria-live="assertive"></div>
+  <div class="half a" aria-hidden="true"><span class="big n"></span></div>
+  <div class="half b" aria-hidden="true"><span class="big n"></span></div>
+</div></dialog>
+<dialog id="setup" class="d"><form id="sf">
+  <h2>Edit prizes</h2>
+  <label for="pz">Prizes, one per line</label><textarea id="pz" rows="7"></textarea>
+  <label for="oo">Number of oops tickets</label><input id="oo" type="number" min="0" max="15">
+  <p id="serr">Saving starts a fresh draw with every ticket back on the board.</p>
+  <div><button type="submit">Save and start fresh</button><button type="button" id="cancel">Cancel</button></div>
+</form></dialog>
+
+<script>
+{
+const $=i=>document.getElementById(i),KEY='rage-raffle-1',calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const PRIZES=['Infinity 32-inch Smart Android TV','Non-Stick Cast Aluminium Cookware Set','Lenovo L22-4e Monitor','Oraimo PowerNova QF1 Power Bank (27,000mAh, 22.5W fast charging, digital display)','Rechargeable Fans'];
+const svg=b=>`<svg viewBox="0 0 120 90" aria-hidden="true">${b}</svg>`;
+const blade=[0,72,144,216,288].map(a=>`<path transform="rotate(${a} 60 36)" d="M60 36C50 26 52 12 62 11C70 14 70 27 60 36Z" fill="#2f9fc4"/>`).join('');
+const ART={
+tv:svg('<path d="M34 76l-6 9h9l5-9zM86 76l6 9h-9l-5-9z" fill="#55303a"/><rect x="5" y="8" width="110" height="69" rx="3" fill="#2b050c"/><rect x="9" y="12" width="102" height="59" fill="#1b7fa8"/><path d="M9 71V52l26-20 22 22 15-12 39 29z" fill="#0f5474"/><circle cx="86" cy="28" r="8" fill="#ffd644"/><path d="M9 12h40L22 71H9z" fill="#fff" opacity=".13"/>'),
+pot:svg('<rect x="66" y="50" width="50" height="7" rx="3.5" fill="#2b050c"/><path d="M4 50h66l-6 14H12z" fill="#8e1022"/><path d="M4 50h66l-1.500 4H6z" fill="#d8485b"/><rect x="18" y="26" width="8" height="7" rx="3" fill="#2b050c"/><path d="M22 28h62v20H22z" fill="#cf1019"/><path d="M22 28h10v20H22z" fill="#d8485b"/><rect x="12" y="31" width="12" height="6" rx="3" fill="#2b050c"/><rect x="82" y="31" width="12" height="6" rx="3" fill="#2b050c"/><path d="M20 28c4-12 62-12 66 0z" fill="#c9d3d8"/><path d="M26 25c8-6 24-7 30-7-12 3-20 5-24 9z" fill="#fff"/><circle cx="53" cy="15" r="5" fill="#2b050c"/><path d="M8 66h72v14a5 5 0 0 1-5 5H13a5 5 0 0 1-5-5z" fill="#cf1019"/><path d="M8 66h11v19h-6a5 5 0 0 1-5-5z" fill="#d8485b"/><rect x="78" y="69" width="12" height="6" rx="3" fill="#2b050c"/>'),
+mon:svg('<path d="M52 66h16l3 16H49z" fill="#8c979d"/><rect x="36" y="80" width="48" height="5" rx="2.500" fill="#55303a"/><rect x="12" y="6" width="96" height="62" rx="4" fill="#2b050c"/><rect x="15" y="9" width="90" height="52" fill="#f3f6f7"/><rect x="15" y="9" width="90" height="7" fill="#cf1019"/><path d="M22 52V38h9v14zM35 52V30h9v22zM48 52V24h9v28z" fill="#1b7fa8"/><path d="M66 26h32v4H66zM66 35h32v4H66zM66 44h20v4H66z" fill="#b9c4c9"/>'),
+bat:svg('<rect x="34" y="4" width="52" height="82" rx="9" fill="#2b050c"/><rect x="34" y="4" width="13" height="82" rx="6" fill="#55303a"/><rect x="50" y="14" width="29" height="22" rx="3" fill="#0f5474"/><text x="64.500" y="30" text-anchor="middle" font-size="14" font-weight="700" font-family="Arial" fill="#fff">100</text><path d="M68 43L53 63h10l-3 15 16-21H65z" fill="#ffd644"/>'),
+fan:svg('<path d="M56 62h8v18h-8z" fill="#8c979d"/><path d="M36 86c0-9 48-9 48 0z" fill="#2b050c"/><circle cx="60" cy="36" r="32" fill="#e6f2f6" stroke="#2b050c" stroke-width="4"/>'+blade+'<circle cx="60" cy="36" r="22" fill="none" stroke="#2b050c" opacity=".4"/><circle cx="60" cy="36" r="6" fill="#cf1019"/>'),
+gift:svg('<path d="M28 40h64v46H28z" fill="#cf1019"/><path d="M22 26h76v15H22z" fill="#d8485b"/><path d="M54 26h12v60H54z" fill="#ffd644"/><path d="M60 26C40 26 38 6 48 6s12 12 12 20c0-8 2-20 12-20s8 20-12 20z" fill="none" stroke="#2b050c" stroke-width="5"/>'),
+oops:svg('<circle cx="60" cy="45" r="40" fill="#ff8b96"/><path d="M60 5a40 40 0 0 1 0 80c26-14 26-66 0-80z" fill="#e8606f"/><ellipse cx="46" cy="38" rx="5" ry="7" fill="#2b050c"/><ellipse cx="74" cy="38" rx="5" ry="7" fill="#2b050c"/><path d="M35 27l14-4M85 27l-14-4" stroke="#2b050c" stroke-width="4" stroke-linecap="round"/><path d="M43 66c8-12 26-12 34 0" fill="none" stroke="#2b050c" stroke-width="5" stroke-linecap="round"/><path d="M80 48c6 8 6 14 0 14s-6-6 0-14z" fill="#d5f1fb"/><path d="M27 17C38-6 78-14 100 14c5 8 6 18 5 25l-9-1c-1-9-5-15-11-19z" fill="#cf1019"/><path d="M70-3c14 2 24 8 30 17 5 8 6 18 5 25l-9-1c-1-14-10-26-26-41z" fill="#9c0a12"/><path d="M23 14C44 1 74 1 95 15c5 4 1 13-5 10C72 14 47 14 29 24c-7 3-12-6-6-10z" fill="#fff"/><circle cx="101" cy="43" r="8" fill="#fff"/>').replace('0 0 120 90','0 -12 120 102')};
+const art=p=>ART[/\btv\b|television/i.test(p)?'tv':/cook|pot|pan\b/i.test(p)?'pot':/monitor|screen/i.test(p)?'mon':/power ?bank|charger/i.test(p)?'bat':/\bfans?\b/i.test(p)?'fan':'gift'];
+const short=p=>p.replace(/\s*\(.*\)\s*$/,'');
+const star='<svg viewBox="0 0 60 84"><path d="M25 70h10v12H25z" fill="#6b3f1f"/><path d="M30 10L46 34H38L52 53H43L58 73H2L17 53H8L22 34H14z" fill="#17743a"/><path d="M30 10L46 34H38L52 53H43L58 73H30z" fill="#0f5a2b"/><path d="M30 1l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" fill="#f2b92c"/><g fill="#cf1019"><circle cx="27" cy="31" r="3.500"/><circle cx="38" cy="47" r="3.500"/><circle cx="17" cy="66" r="3.500"/><circle cx="44" cy="67" r="3.500"/></g><g fill="#f2b92c"><circle cx="21" cy="49" r="3"/><circle cx="31" cy="60" r="3"/></g></svg>';
+
+if(!calm)$('snow').innerHTML=Array.from({length:32},()=>{const z=3+Math.random()*6,t=9+Math.random()*10;return `<i style="left:${Math.random()*100}%;width:${z}px;height:${z}px;opacity:${.35+Math.random()*.5};--x:${Math.random()*120-60}px;--r:0deg;animation-duration:${t}s;animation-delay:${-Math.random()*t}s"></i>`}).join('');
+let S,busy=false,timer,view='home',tok=0;
+const rnd=n=>{const a=new Uint32Array(1),m=Math.floor(2**32/n)*n;do crypto.getRandomValues(a);while(a[0]>=m);return a[0]%n};
+const mix=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const fresh=(prizes,oops)=>({prizes,oops,slots:mix([...prizes.keys(),...Array(oops).fill(-1)]),picks:[],mute:S?.mute||false,hide:S?.hide||false});
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const ok=s=>s&&Array.isArray(s.slots)&&Array.isArray(s.prizes)&&Array.isArray(s.picks);
+
+function show(v){view=document.body.dataset.v=v;scrollTo(0,0);draw();document.dispatchEvent(new CustomEvent('view',{detail:v}))}
+function draw(){
+  const by=new Map(S.picks.map(p=>[p.t,p])),n=S.slots.length;
+  $('board').style.setProperty('--c',n<=4?2:n<=9?3:n<=16?4:5);
+  $('board').innerHTML=S.slots.map((s,i)=>by.has(i)?`<div class="gone">${i+1} is gone</div>`:
+    `<button class="t" data-i="${i}" aria-label="Ticket ${i+1}"><i>${star}</i><span><small>End of year party</small><span class="big">${view==='intro'?'?':i+1}</span><small>Pick me</small></span></button>`).join('');
+  const won=new Map(S.picks.filter(p=>S.slots[p.t]>=0).map(p=>[S.slots[p.t],p]));
+  $('list').innerHTML=S.prizes.map((p,i)=>{const w=won.get(i);return `<li class="${w?'won':''}">${art(p)}<span><b>${esc(short(p))}</b>${w?`<em>${w.who?'Won by '+esc(w.who):'Won with ticket '+(w.t+1)}</em>`:''}</span></li>`}).join('');
+  const left=S.prizes.length-won.size,oops=S.oops-(S.picks.length-won.size);
+  $('lh').textContent=left?'Up for grabs':'All prizes won';
+  $('left').textContent=left?`${left} prize${left>1?'s':''} and ${oops} oops left`:'Thanks for playing!';
+  const l=S.picks.at(-1);
+  $('msg').textContent=!l?'Click a ticket, or press its number on the keyboard.':`Last pick: ${l.who||'ticket '+(l.t+1)}, ${S.slots[l.t]<0?'oops':short(S.prizes[S.slots[l.t]])}`;
+  const more=S.slots.length-S.picks.length;
+  $('ttl').textContent=view==='home'?'End of year party':view==='games'?'Team games':view==='join'?'Team games':left?'Pick a ticket':'All prizes won';
+  $('hsub').textContent=!l?`${S.prizes.length} prizes, ${n} tickets`:left?`${more} ticket${more>1?'s':''} still on the board`:'All prizes won';
+  $('hgo').textContent=!l?'Start the draw':left?'Continue the draw':'See the winners';$('again').hidden=!l;
+  if(view==='games')$('msg').textContent='A game win is 3 points, a draw is 1 each.';else if(view==='home')$('msg').textContent=l?'Your last raffle draw is saved.':'';
+  $('wins').innerHTML=S.prizes.map(p=>`<div>${art(p)}${esc(short(p))}</div>`).join('');
+  document.body.classList.toggle('noprize',!!S.hide);$('hide').textContent=S.hide?'Show prizes':'Hide prizes';
+  $('undo').disabled=!l;$('snd').textContent=S.mute?'Sound off':'Sound on';
+}
+
+let ac;
+function tone(f,at,len,type='triangle',vol=.2,to){const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+at;o.type=type;o.frequency.setValueAtTime(f,t);if(to)o.frequency.linearRampToValueAtTime(to,t+len);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+len)}
+function play(k){if(S.mute)return;try{ac??=new AudioContext();ac.resume();
+  if(k==='roll')for(let i=0;i<34;i++)tone(110+(i%2)*25,i*.06,.07,'triangle',.08+i*.008,60);
+  if(k==='tick')tone(520,0,.06,'triangle',.12,300);
+  if(k==='riff')for(let i=0;i<9;i++)tone(170+i*14,i*.035,.04,'square',.035,90);
+  if(k==='win'){[523,659,784,1047].forEach((f,i)=>tone(f,i*.13,.35,'square',.09));[523,659,784,1047].forEach(f=>tone(f,.55,1.300,'triangle',.13))}
+  if(k==='oops')[311,294,277,247].forEach((f,i)=>tone(f,i*.32,i===3?1.100:.3,'sawtooth',.09,i===3?200:f-6));
+}catch{}}
+
+function pick(i){
+  if(busy||view!=='play'||S.picks.some(p=>p.t===i)||i>=S.slots.length)return;
+  busy=true;const who=$('who').value.trim(),s=S.slots[i],win=s>=0,p=S.prizes[s];
+  S.picks.push({t:i,who});save();
+  document.querySelectorAll('.n').forEach(e=>e.textContent=i+1);
+  $('res').innerHTML='';const d=$('show');d.className='wait'+(win?' win':'');d.showModal();play('roll');
+  timer=setTimeout(()=>{
+    const extra=win&&(p.match(/\((.*)\)\s*$/)||[])[1];
+    $('res').innerHTML=(win?art(p):ART.oops)+(win?`<p>${who?esc(who)+' wins':'You win'}</p><div class="big">${esc(short(p))}</div>${extra?`<p>${esc(extra)}</p>`:''}`:`<div class="big">Oops!</div><p>No prize in this one. Give ${who?esc(who):'them'} a cheer anyway!</p>`)+'<button id="next">Back to the tickets</button>';
+    d.classList.replace('wait','open');play(win?'win':'oops');if(win)confetti(d);
+    $('next').onclick=()=>d.close();$('next').focus({preventScroll:true});busy=false;
+  },calm?600:2100);
+}
+// Opening show: prizes face up, flip, gather, shuffle, deal. The faces are shown in list order;
+// the real contents (S.slots) are already shuffled separately, so the show gives nothing away.
+async function intro(){
+  const my=++tok,alive=()=>my===tok,nap=ms=>new Promise(f=>setTimeout(f,ms));
+  S=fresh(S.prizes,S.oops);save();show('intro');
+  const el=[...document.querySelectorAll('.t')],n=el.length,st=Math.min(110,1100/n),cur=el.map(()=>'none');
+  const all=[...S.prizes.map(p=>[art(p),short(p)]),...Array(S.oops).fill([ART.oops,'Oops!',1])];
+  el.forEach((e,i)=>{e.tabIndex=-1;e.insertAdjacentHTML('beforeend',`<div class="face${all[i][2]?' no':''}">${all[i][0]}<span>${esc(all[i][1])}</span></div>`)});
+  $('msg').textContent='';$('ttl').textContent='Here’s what you can win';
+  const bare=()=>el.forEach(e=>e.querySelector('.face')?.remove());
+  if(calm){await nap(3500);if(alive())end();return}
+  const go=(i,to,ms,delay=0,easing='cubic-bezier(.4,0,.2,1)')=>{const a=el[i].animate([{transform:cur[i]},{transform:to}],{duration:ms,delay,easing,fill:'both'});cur[i]=to;return a};
+  el.forEach((e,i)=>{e.animate([{opacity:0,transform:'translateY(50px) scale(.4)'},{opacity:1,transform:'none'}],{duration:450,delay:i*st*1.6,easing:'cubic-bezier(.2,1.5,.4,1)',fill:'backwards'});setTimeout(()=>alive()&&play('tick'),i*st*1.6)});
+  await nap(n*st*1.6+3600);if(!alive())return;
+  $('ttl').textContent='No peeking!';
+  el.forEach((e,i)=>{go(i,'scaleX(0)',170,i*st,'ease-in');setTimeout(()=>{if(!alive())return;e.querySelector('.face').remove();go(i,'scaleX(1)',170,0,'ease-out');play('tick')},i*st+175)});
+  await nap(n*st+750);if(!alive())return;bare();
+  $('ttl').textContent='Shuffling the tickets';
+  const b=$('board').getBoundingClientRect(),W=b.width,H=Math.min(b.height,innerHeight*.8);
+  const c=el.map(e=>{const q=e.getBoundingClientRect();return[b.left+b.width/2-q.left-q.width/2,b.top+b.height/2-q.top-q.height/2]});
+  const at=(i,x,y,a,k=.8)=>`translate(${c[i][0]+x}px,${c[i][1]+y}px) rotate(${a}deg) scale(${k})`;
+  const stack=(ms,s=0)=>{el.forEach((e,i)=>go(i,at(i,Math.random()*10-5,Math.random()*10-5,Math.random()*10-5),ms,i*s))};
+  stack(520,35);await nap(620+n*35);if(!alive())return;
+  for(const k of['cut','cut','ring','cut','ring','cut']){
+    const o=mix([...el.keys()]);play('riff');
+    o.forEach((i,j)=>{el[i].style.zIndex=j+1;const a=j/n*2*Math.PI;
+      go(i,k==='cut'?at(i,(j%2?1:-1)*W*.24,(j/n-.5)*H*.3,(j%2?1:-1)*(5+j)):at(i,Math.cos(a)*W*.31,Math.sin(a)*H*.3,j/n*360,.55),k==='cut'?270:480)});
+    await nap(k==='cut'?300:560);if(!alive())return;
+    stack(260,k==='cut'?18:0);await nap(290+(k==='cut'?18*n:0));if(!alive())return;
+  }
+  $('ttl').textContent='Dealing them out';
+  el.forEach((e,i)=>{go(i,'translate(0px,0px) rotate(0deg) scale(1)',430,i*st*1.5,'cubic-bezier(.2,.9,.3,1.1)');setTimeout(()=>alive()&&play('tick'),i*st*1.5)});
+  await nap(n*st*1.5+500);if(!alive())return;
+  end();
+  document.querySelectorAll('.t .big').forEach((e,i)=>e.animate([{transform:'scale(0)'},{transform:'scale(1)'}],{duration:380,delay:i*45,easing:'cubic-bezier(.2,1.7,.4,1)',fill:'backwards'}));
+}
+function end(){tok++;show('play')}
+
+function confetti(d){if(calm)return;const c=['#cf1019','#17743a','#f2b92c','#9aa3b0','#0a0f1c'];
+  d.firstElementChild.insertAdjacentHTML('beforeend',Array.from({length:90},(_,i)=>`<div class="cf" style="left:${Math.random()*100}%;background:${c[i%5]};--x:${Math.random()*240-120}px;--r:${Math.random()*1400-700}deg;animation-duration:${2.2+Math.random()*2.5}s;animation-delay:${Math.random()*.9}s"></div>`).join(''))}
+
+$('show').addEventListener('cancel',e=>{if(busy)e.preventDefault()});
+$('show').addEventListener('close',()=>{clearTimeout(timer);busy=false;document.querySelectorAll('.cf').forEach(e=>e.remove());$('show').className='';$('who').value='';draw()});
+$('board').addEventListener('click',e=>{const b=e.target.closest('.t');if(b)pick(+b.dataset.i)});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&view==='intro')return end();if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||document.querySelector('dialog[open]')||/INPUT|TEXTAREA/.test(e.target.tagName))return;if(/^[1-9]$/.test(e.key)){e.preventDefault();pick(+e.key-1)}});
+$('who').addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur()});
+$('undo').onclick=()=>{ // the content was seen, so remix every ticket still on the board
+  S.picks.pop();const used=new Set(S.picks.map(p=>p.t)),open=S.slots.map((_,i)=>i).filter(i=>!used.has(i)),v=mix(open.map(i=>S.slots[i]));
+  open.forEach((i,k)=>S.slots[i]=v[k]);save();draw();$('msg').textContent='Ticket is back, and the remaining tickets were reshuffled.'};
+for(const id of['new','again']){const b=$(id),txt=b.textContent;let t; // two clicks, so a finished draw is never wiped by accident
+  b.onclick=()=>{clearTimeout(t);const off=()=>{delete b.dataset.a;b.textContent=txt};
+    if(b.dataset.a){off();intro()}else{b.dataset.a=1;b.textContent='Click again to restart';t=setTimeout(off,4000)}}}
+// Full screen needs a click, so it rides on the start button; where it is refused the draw simply carries on.
+const fill=()=>{if(document.fullscreenEnabled&&!document.fullscreenElement)document.documentElement.requestFullscreen().catch(()=>{})};
+document.addEventListener('fullscreenchange',()=>{$('full').textContent=document.fullscreenElement?'Exit full screen':'Full screen'});
+$('go').onclick=()=>{fill();S.picks.length?show('play'):intro()};
+$('hide').onclick=()=>{S.hide=!S.hide;save();draw()};
+window.PARTY={show,play,fill:()=>fill()};
+$('goteam').onclick=()=>{fill();show('games')};
+$('gohome').onclick=()=>show('home');$('skip').onclick=end;$('tree').innerHTML=star;
+$('snd').onclick=()=>{S.mute=!S.mute;save();$('snd').textContent=S.mute?'Sound off':'Sound on'};
+$('full').hidden=!document.fullscreenEnabled;
+$('full').onclick=()=>{(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>{$('msg').textContent='Full screen is blocked here. Press F11 instead.'})};
+$('edit').onclick=()=>{$('pz').value=S.prizes.join('\n');$('oo').value=S.oops;$('serr').textContent='Saving starts a fresh draw with every ticket back on the board.';$('setup').showModal()};
+$('cancel').onclick=()=>$('setup').close();
+$('sf').onsubmit=e=>{e.preventDefault();const p=$('pz').value.split('\n').map(s=>s.trim()).filter(Boolean),o=Math.max(0,Math.min(15,parseInt($('oo').value)||0));
+  if(!p.length||p.length>15){$('serr').textContent='Enter between 1 and 15 prizes.';return}
+  S=fresh(p,o);save();$('setup').close();view==='home'?draw():intro()};
+
+function start(d){let s=d?.S;if(!ok(s))try{s=JSON.parse(localStorage.getItem(KEY))}catch{}
+  S=ok(s)?s:fresh(PRIZES,4);if(d?.who)$('who').value=d.who;save();show(location.hash.startsWith('#join')?'join':d?.view==='games'?'games':d?.view==='play'||d?.view==='intro'?'play':'home')}
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>({S,view,who:$('who').value}));
+hot?.ready?hot.ready(start):start(hot?.data??{});
+}
+</script>
+<script src="mqtt.min.js"></script><script src="qrcode.js"></script><script src="net.js"></script><script src="chess.js"></script><script src="engines.js"></script><script src="content.js"></script><script src="games.js"></script>
+</body></html>

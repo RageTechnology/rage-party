@@ -1,8 +1,8 @@
 // Live link for the self-hosted copy: no accounts. Messages travel over free public MQTT relays.
-// Both relays are used at once, so the party carries on if one of them is down.
+// All relays are used at once, so the party carries on if some are down. Two of them use port 443, which strict Wi-Fi allows.
 // It offers the same three calls games.js uses inside claude.ai: db (master writes, phones read), room (phones ask), user.
 {
-const BROKERS=window.BROKERS||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
+const BROKERS=window.BROKERS||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://mqtt.eclipseprojects.io:443/mqtt','wss://public:public@public.cloud.shiftr.io:443'];
 const m=location.hash.match(/^#join-([a-z0-9]{8})$/),player=location.hash.startsWith('#join'),AB='abcdefghjkmnpqrstuvwxyz23456789';
 const rand=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>AB[b%AB.length]).join('');
 let code=m?.[1];if(!player){try{code=localStorage.getItem('rage-room')}catch{}if(!code){code=rand(8);try{localStorage.setItem('rage-room',code)}catch{}}}
@@ -13,7 +13,8 @@ const live=()=>cls.some(c=>c.connected);
 const snap=()=>({docs:Object.entries(docs).map(([id,v])=>({id,data:()=>v}))}),tell=()=>subs.forEach(f=>f(snap()));
 const list=()=>[...(mine?[{peer:me,presence:mine}]:[]),...Object.entries(peers).map(([peer,p])=>({peer,presence:p.d}))],crowd=()=>ph.forEach(f=>f({peers:list()}));
 const idx=()=>say('i',{ids:Object.fromEntries(Object.entries(docs).map(([k,v])=>[k,v.r]))});
-const all=()=>{Object.entries(docs).forEach(([id,v])=>say('s',{id,v}));idx()};
+let due=null;const all=()=>{due??=setTimeout(()=>{due=null;sendAll()},300)};
+const sendAll=()=>{Object.entries(docs).forEach(([id,v])=>say('s',{id,v}));idx()};
 function put(id,v){lead=true;if(v){docs[id]={...v,r:Math.max(Date.now(),(docs[id]?.r||0)+1)};say('s',{id,v:docs[id]})}else{delete docs[id];idx()}setTimeout(tell)}
 function hear(topic,raw){let o;try{o=JSON.parse(raw)}catch{return}if(!o||o.from===me)return;const k=topic.slice(base.length+1);
   if(k==='s'&&o.id&&typeof o.v?.j==='string'){if(docs[o.id]?.r>=o.v.r)return;if(!player)lead=false;docs[o.id]=o.v;tell()}

@@ -106,3 +106,5 @@ body[data-v=solo] main,body[data-v=solo] #home,body[data-v=solo] #games,body[dat
 .pc{font-size:clamp(64px,24vw,120px);text-align:center;margin:8px 0}.pc.end{color:var(--red)}
 @media(max-width:900px){#solo{grid-template-columns:minmax(0,1fr)}.ring{width:min(100%,340px)}}
 @media(max-width:560px){.lr{grid-template-columns:42px minmax(0,1fr) 54px}.lr .br{display:none}#champ.in{grid-template-columns:auto}#champ{height:auto;min-height:170px}.cup{height:130px}.cn{text-align:center}.tcard th:nth-child(4),.tcard td:nth-child(4){display:none}}
+.tag{display:inline-block;border-radius:5px;padding:2px 9px;background:#0a0f1c17;font-weight:700;font-size:15px}.tag.ok{background:var(--grn);color:#fff}
+.ring .big{font-size:clamp(38px,min(5.6vw,10vh),84px)}

@@ -6,7 +6,8 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const rid=()=>Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>(b%36).toString(36)).join('');
 const load=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}},keep=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 const mine=rid(),blank=()=>({round:1,score:{R:0,G:0},quiz:null,deb:{topic:'',yes:'R',used:[]},host:'',at:0});
-const blankI=()=>({open:false,mins:3,players:[],gone:[],cur:null,board:false});
+const blankI=()=>({open:false,mins:3,players:[],gone:[],cur:null,board:false,final:null,where:''});
+let R={};
 let S=blank(),T={},I=blankI(),V={},db=null,room=null,host=false,peers=[],focus=null,sel=null,ready=false,seen={},ans={},netMsg='Connecting phones…';
 const view=()=>document.body.dataset.v;
 
@@ -16,23 +17,24 @@ async function flush(id){if(busy[id]||!(id in queue)||!db)return;busy[id]=true;c
   try{const d=db.doc('live/'+id);await(j===null?d.delete():d.set({j,at:Date.now()}));if(netMsg.startsWith('Phones can’t'))net()}
   catch(e){if(!(id in queue))queue[id]=j;netMsg='Phones can’t see updates right now. Retrying…';show();setTimeout(()=>{busy[id]=false;flush(id)},2500);return}
   busy[id]=false;flush(id)}
-function push(id,obj){keep(KEY,{S,T,I,V});if(db){queue[id]=obj?JSON.stringify(obj):null;flush(id)}}
+function push(id,obj){keep(KEY,{S,T,I,V,R});if(db){queue[id]=obj?JSON.stringify(obj):null;flush(id)}}
 const pushI=()=>{I.at=Date.now();push('solo',I)};
+const whereNow=v=>{I.where=v;I.open=v==='solo'||v!=='games'&&!!I.cur?.id};
 const pushS=()=>{S.at=Date.now();push('state',S)},pushT=t=>push('t-'+t.id,t);
 const stage=()=>view()==='games'||view()==='solo';
-function claim(){if(host||!stage())return;host=true;S.host=mine;if(I.cur?.phase==='run')I.cur.phase='pause';I.open=view()==='solo';pushS();Object.values(T).forEach(pushT);pushI();readPeers();show()}
+function claim(){if(host||!stage())return;host=true;S.host=mine;if(I.cur?.phase==='run')I.cur.phase='pause';whereNow(view());pushS();Object.values(T).forEach(pushT);pushI();readPeers();show()}
 function absorb(docs){const t={};let s=null,i=null;for(const d of docs){let v;try{v=JSON.parse(d.data().j)}catch{continue}if(!v)continue;if(d.id==='state')s=v;else if(d.id==='solo')i=v;else if(d.id.startsWith('t-')&&G[v.type])t[v.id]=v}
   if(host){if(s&&s.host!==mine&&s.at>S.at){host=false;stopQuiz()}else return}
   if(s)S={...blank(),...s};T=t;if(i){I={...blankI(),...i};if(I.cur?.phase==='run'&&I.at!==lastAt){lastAt=I.at;endAt=Date.now()+I.cur.left}}show()}
 function net(){netMsg=room&&db?'Phones can join':'Phones can’t connect here. Play on this screen.'}
 
 async function connect(){
-  const old=load(KEY);if(old?.S){S={...blank(),...old.S,host:''};T=old.T||{};I={...blankI(),...old.I};V=old.V||{}}
+  const old=load(KEY);if(old?.S){S={...blank(),...old.S,host:''};T=old.T||{};I={...blankI(),...old.I};V=old.V||{};R=old.R||{};I.players.forEach(p=>{if(p.res){R[p.id]=p.res;p.done=true;delete p.res}})}
   show();
   const use=n=>{try{return window.claude?.use?Promise.resolve(window.claude.use(n)).catch(()=>null):Promise.resolve(null)}catch{return Promise.resolve(null)}};
   use('user').then(async u=>{let own=true;try{own=u?await u.isOwner():true}catch{}if(own===false&&view()!=='join')PARTY.show('join')});
   use('room').then(r=>{room=r;net();if(r){r.onPeers(c=>{peers=c.peers;host?readPeers():0;show()},()=>{room=null;net();show()});hello()}show()});
-  const go=()=>{if(!ready){ready=true;claim();show()}},timer=setTimeout(go,10000);
+  const go=()=>{if(!ready){ready=true;claim();show()}},timer=setTimeout(go,window.HOSTED&&view()!=='join'?700:10000);
   use('db').then(async d=>{db=d;net();
     if(d){try{const q=await d.collection('live').get();
         if(host){Object.keys(T).forEach(i=>pushT(T[i]));q.docs.forEach(x=>{if(x.id!=='state'&&x.id!=='solo'&&!T[x.id.slice(2)])push(x.id,null)});pushS();pushI()}
@@ -134,11 +136,14 @@ $('dgo').onclick=()=>{if(ti)halt();else{if(!tl)tl=len;const end=Date.now()+tl*10
 clock();
 
 /* ---------- phone ---------- */
-let me=load(ME),sent=null,closed=new Set,picked=null;
+const sess=(v)=>{try{if(v)sessionStorage.setItem(ME,JSON.stringify(v));else return JSON.parse(sessionStorage.getItem(ME))}catch{return null}};
+let me=sess()||load(ME),sent=null,closed=new Set,picked=null;
 if(!me?.pid)me={pid:rid(),name:'',team:''};
+const hold=()=>navigator.locks?.request('rage-'+me.pid,{ifAvailable:!sess()},l=>{if(l){sess(me);return new Promise(()=>{})}me={pid:rid(),name:'',team:''};sess(me);hold();show()}).catch(()=>{});
+if(view()==='join')hold();
 function hello(a){if(room&&me.team&&view()==='join')room.presence({pid:me.pid,name:me.name,team:me.team,...(a?{a}:{})}).catch(()=>{sent=null;$('jm').textContent='That did not send. Try again.';show()})}
 const send=a=>{hello({n:Date.now(),...a})};
-$('jf').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;e.preventDefault();const n=$('jn').value.trim();if(!n){$('jm').textContent='Type your name first.';$('jn').focus();return}me={...me,name:n,team:b.value};keep(ME,me);hello();awake();show()});
+$('jf').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;e.preventDefault();const n=$('jn').value.trim();if(!n){$('jm').textContent='Type your name first.';$('jn').focus();return}me={...me,name:n,team:b.value};keep(ME,me);sess(me);hello();awake();show()});
 $('jf').onsubmit=e=>e.preventDefault();
 function player(){
   if(!$('jn').value&&me.name&&document.activeElement!==$('jn'))$('jn').value=me.name;
@@ -146,15 +151,15 @@ function player(){
   const my=Object.values(T).sort((a,b)=>b.n-a.n).find(t=>t.seats[me.team]?.pid===me.pid&&!closed.has(t.id)),q=S.quiz;let h=`<div class="me ${me.team}"><span>${esc(me.name)}, ${TEAM[me.team]} team</span><button data-k="team">Change</button></div>`;
   if(!db||!room)h+=`<div class="it"><h2>${ready?'Not connected':'Connecting…'}</h2>${ready?'<p>Check your internet, then scan the code on the big screen again.</p>':''}</div>`;
   else if(I.open)h+=soloCard();
-  else{if(S.round===2)h+=`<div class="it"><h2>${S.deb.topic?esc(S.deb.topic):'Debate time'}</h2><p>${S.deb.topic?`Your team argues <b>${S.deb.yes===me.team?'for':'against'}</b> this.`:'Look at the big screen for the topic.'}</p></div>`;
+  else{if(S.round===2&&I.where==='games')h+=`<div class="it"><h2>${S.deb.topic?esc(S.deb.topic):'Debate time'}</h2><p>${S.deb.topic?`Your team argues <b>${S.deb.yes===me.team?'for':'against'}</b> this.`:'Look at the big screen for the topic.'}</p></div>`;
    if(q&&q.phase!=='end'&&S.round===1){const k=q.id+q.i,[x,op,ok]=QUIZ[q.qs[q.i]];h+=`<div class="it"><h2>${esc(x)}</h2>${q.phase==='show'?`<p>${picked?.k===k?picked.m===ok?'You got it!':'Not this time.':'No answer sent.'} The answer is ${esc(op[ok])}.</p>`:''}</div>`+(q.phase==='ask'?op.map((o,i)=>`<button class="opt" data-ans="${i}" aria-pressed="${picked?.k===k&&picked.m===i}">${'ABCD'[i]}. ${esc(o)}</button>`).join(''):'')}
    if(my){const g=G[my.type],turn=g.turn(my.st),live=my.status==='play'&&turn===me.team&&sent!==my.id+my.v;
     h+=`<div class="it"><h2>${g.name}</h2><p class="say">${my.status==='done'?esc(status(my)):my.status==='open'?'Waiting for the other team':sent===my.id+my.v?'Sending your move…':turn===me.team?'Your turn':'Waiting for '+esc(my.seats[turn]?.name||TEAM[turn])}${my.status==='play'&&g.note(my.st)?'. '+esc(g.note(my.st)):''}</p>${g.svg(my.st,{live,sel:live?(g.force?.(my.st)??sel):null,me:me.team})}<p>${g.rule}</p><button data-k="${my.status==='done'?'close':'up'}" data-t="${my.id}">${my.status==='done'?'Back to games':'Leave this seat'}</button></div>`}
    else{const l=Object.values(T).filter(t=>t.status!=='done').sort((a,b)=>b.n-a.n);
-    h+=l.map(t=>`<div class="it"><h2>${G[t.type].name}</h2><div class="vs">${['R','G'].map(k=>chip(k,t.seats[k]?.name||'Open seat')).join('')}</div>${t.seats[me.team]?'<p>Your team’s seat is taken.</p>':`<button class="w${me.team.toLowerCase()}" data-k="sit" data-t="${t.id}">Play for ${TEAM[me.team]}</button>`}</div>`).join('')||(S.round===1&&!(q&&q.phase!=='end')?'<div class="it"><h2>You’re in!</h2><p>Games show up here when the host starts one.</p></div>':'')}}
+    h+=l.map(t=>`<div class="it"><h2>${G[t.type].name}</h2><div class="vs">${['R','G'].map(k=>chip(k,t.seats[k]?.name||'Open seat')).join('')}</div>${t.seats[me.team]?'<p>Your team’s seat is taken.</p>':`<button class="w${me.team.toLowerCase()}" data-k="sit" data-t="${t.id}">Play for ${TEAM[me.team]}</button>`}</div>`).join('')||(!(S.round===2&&I.where==='games')&&!(q&&q.phase!=='end')?'<div class="it"><h2>You’re in!</h2><p>Games show up here when the host starts one.</p></div>':'')}}
   setHTML($('pl'),h);phoneClock()}
 $('pl').addEventListener('click',e=>{const b=e.target.closest('button,[data-c]');if(!b)return;const d=b.dataset;
-  if(d.k==='team'){me.team='';keep(ME,me)}
+  if(d.k==='team'){me.team='';keep(ME,me);sess(me)}
   else if(d.k==='close')closed.add(d.t);
   else if(d.rate){myRate={c:I.cur?.k,m:+d.rate};send({k:'rate',c:myRate.c,m:myRate.m})}
   else if(d.k==='sit'||d.k==='up'){sel=null;send({k:d.k,t:d.t})}
@@ -169,53 +174,60 @@ const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return(s/60|0)+':'+String
 const who=()=>I.players.find(p=>p.id===I.cur?.id),phones=()=>new Set(peers.map(p=>p.presence?.pid).filter(Boolean));
 const togo=()=>I.cur?.phase==='run'?Math.max(0,endAt-Date.now()):I.cur?I.cur.left:I.mins*60000;
 const nth=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
-const ranked=()=>{const a=I.players.filter(p=>p.res).sort((x,y)=>y.res.avg-x.res.avg);return a.map(p=>({...p,rank:1+a.filter(q=>q.res.avg>p.res.avg).length}))};
+const ranked=()=>{const a=I.players.filter(p=>R[p.id]&&p.done).map(p=>({...p,res:R[p.id]})).sort((x,y)=>y.res.avg-x.res.avg);return a.map(p=>({...p,rank:1+a.filter(q=>q.res.avg>p.res.avg).length}))};
 const awake=()=>{try{navigator.wakeLock?.request('screen').catch(()=>{})}catch{}};document.addEventListener('visibilitychange',()=>{if(!document.hidden&&view()==='join')awake()});
 const TROPHY='<svg viewBox="0 0 120 120" aria-hidden="true"><path d="M30 22H12c0 24 8 38 27 40M90 22h18c0 24-8 38-27 40" fill="none" stroke="#c98a12" stroke-width="8" stroke-linecap="round"/><path d="M28 10h64c0 38-8 62-32 66C36 72 28 48 28 10z" fill="#f2b92c"/><path d="M60 10h32c0 38-8 62-32 66z" fill="#dc9d1a"/><path d="M36 17h9c0 20 2 34 9 46-12-7-17-23-18-46z" fill="#ffe48f"/><path d="M54 74h12v16H54z" fill="#c98a12"/><path d="M40 90h40v8H40z" fill="#f2b92c"/><path d="M32 98h56v14H32z" fill="#8a4b22"/><path d="M60 24l5 10 11 1.500-8 7.700 2 11-10-5.200-10 5.200 2-11-8-7.700L55 34z" fill="#fff"/></svg>';
 $('cup').innerHTML=TROPHY;
 function roster(){let ch=false;for(const p of peers){const q=p.presence||{};if(typeof q.pid!=='string'||!TEAM[q.team]||I.gone.includes(q.pid))continue;
   const name=String(q.name||'Player').slice(0,24),pid=q.pid.slice(0,20);let x=I.players.find(y=>y.pid===pid);
-  if(!x){I.players.push({id:pid,pid,name,team:q.team,res:null});ch=true}else if(x.name!==name||x.team!==q.team){x.name=name;x.team=q.team;ch=true}}
- if(ch)pushI()}
+  if(!x){I.players.push({id:pid,pid,name,team:q.team,done:false});ch=true}else if(x.name!==name||x.team!==q.team){x.name=name;x.team=q.team;ch=true}}
+ if(ch)pushI();allIn()}
 const votes=()=>Object.values(V.k===I.cur?.k?V.v:{});
-function rated(pid,c,m){if(I.cur?.phase!=='rate'||c!==I.cur.k||pid===who()?.pid||!Number.isInteger(m)||m<1||m>10)return;if(V.k!==I.cur.k)V={k:I.cur.k,v:{}};V.v[pid]=m;I.cur.n=votes().length;pushI()}
-function setCur(id){clearTimeout(autoLead);I.board=false;I.cur=id===undefined?null:{k:rid(),id,len:I.mins*60000,left:I.mins*60000,phase:'ready',n:0};pushI()}
+function rated(pid,c,m){if(I.cur?.phase!=='rate'||c!==I.cur.k||pid===who()?.pid||!Number.isInteger(m)||m<1||m>10)return;if(V.k!==I.cur.k)V={k:I.cur.k,v:{}};V.v[pid]=m;I.cur.n=votes().length;pushI();allIn()}
+const raters=()=>[...phones()].filter(x=>x!==who()?.pid),phoneless=()=>I.players.some(x=>!x.pid&&x.id!==I.cur?.id);
+const everyPhone=()=>{const a=raters();return I.cur?.phase==='rate'&&a.length>0&&a.every(x=>V.k===I.cur.k&&V.v[x])};
+// once every phone has rated, save and move on; the short wait lets people correct a slip
+function allIn(){if(everyPhone()&&!phoneless()){if(!allIn.t)allIn.t=setTimeout(()=>{allIn.t=null;if(host&&everyPhone())saveTurn()},2500)}else{clearTimeout(allIn.t);allIn.t=null}}
+function setCur(id){clearTimeout(autoLead);I.board=false;I.final=null;I.cur=id===undefined?null:{k:rid(),id,len:I.mins*60000,left:I.mins*60000,phase:'ready',n:0};pushI()}
 function runClock(){if(!I.cur)setCur(null);I.cur.phase='run';endAt=Date.now()+I.cur.left;lastPush=Date.now();pushI()}
 function timeUp(){I.cur.left=0;I.cur.phase=I.cur.id?'rate':'over';V={k:I.cur.k,v:{}};pushI();PARTY.play(I.cur.id?'win':'oops')}
-function reveal1(){const v=votes(),p=who();if(!v.length||!p)return;const sum=v.reduce((a,b)=>a+b,0);p.res={sum,n:v.length,avg:sum/v.length};I.cur.phase='score';I.cur.avg=p.res.avg;pushI();PARTY.play('win');
-  if(I.players.every(x=>x.res)&&I.players.length>1)autoLead=setTimeout(()=>{if(host&&view()==='solo'&&I.cur?.phase==='score')board()},6000)}
+const nextUp=()=>I.players.find(x=>!x.done&&x.id!==I.cur?.id);
+function saveTurn(){const v=votes(),p=who();if(!v.length||!p||I.cur.phase!=='rate')return;const sum=v.reduce((a,b)=>a+b,0),k=I.cur.k;R[p.id]={sum,n:v.length,avg:sum/v.length};p.done=true;I.cur.phase='saved';pushI();PARTY.play('riff');show();
+  autoLead=setTimeout(()=>{if(host&&I.cur?.k===k){const x=nextUp();setCur(x?x.id:undefined);show()}},3500)}
 let lastSec=-1;
-setInterval(()=>{if(I.cur?.phase!=='run')return;const l=togo();
+const tick=()=>{if(I.cur?.phase!=='run')return;const l=togo();
   if(host){const s=Math.ceil(l/1000);if(s!==lastSec){lastSec=s;if(s<=10&&s>0)PARTY.play('tick')}I.cur.left=l;if(!l){timeUp();return show()}if(Date.now()-lastPush>4000){lastPush=Date.now();pushI()}if(view()==='solo')dial()}
-  else if(view()==='join')phoneClock();else if(view()==='solo')dial()},200);
-function dial(){const c=I.cur,l=togo(),sc=c?.phase==='score';$('it').textContent=sc?one(c.avg):mmss(l);$('iu').textContent=sc?'out of 10':c?.phase==='pause'?'paused':'';
-  $('arc').style.strokeDashoffset=100-(sc?c.avg*10:l/(c?.len||I.mins*60000)*100);$("arc").style.opacity=(sc?c.avg:l)>0?1:0;$('arc').classList.toggle('hot',!sc&&!!c&&l<=10000)}
-function solo(){const c=I.cur,p=who(),ph=c?.phase,next=I.players.find(x=>!x.res&&x.id!==c?.id),need=[...phones()].filter(x=>x!==p?.pid).length,b=(k,t,cl='')=>`<button data-i="${k}" class="${cl}">${t}</button>`;
-  $('iw').textContent=p?(ph==='ready'?`${p.name} is up`:ph==='rate'?`Rate ${p.name}`:ph==='score'?`${p.name} scored`:`${p.name} is on`):ph==='over'?'Time is up!':'Set the counter';
-  $('is').textContent=!c?'Start a plain countdown, or press Assign beside a name in the tally table.':ph==='rate'?`${c.n} of ${Math.max(need,c.n)} ratings in${c.n&&c.n>=need?'. Everyone has rated!':''}`:ph==='score'?`${p?.res?.n||0} ratings, ${p?.res?.sum||0} points in total`:p?.pid?`The timer also shows on ${p.name}’s phone.`:'';
+  else if(view()==='join')phoneClock();else if(view()==='solo')dial()};setInterval(tick,200);document.addEventListener('beat',tick);
+function dial(){const c=I.cur,l=togo();$('it').textContent=c?.phase==='saved'?'Rated':mmss(l);$('iu').textContent=c?.phase==='pause'?'paused':'';
+  $('arc').style.opacity=l>0?1:0;$('arc').style.strokeDashoffset=100-l/(c?.len||I.mins*60000)*100;$('arc').classList.toggle('hot',!!c&&l<=10000)}
+function solo(){const c=I.cur,p=who(),ph=c?.phase,next=nextUp(),need=raters().length,b=(k,t,cl='')=>`<button data-i="${k}" class="${cl}">${t}</button>`,fin=I.players.filter(x=>x.done).length,every=fin>0&&fin===I.players.length;
+  $('iw').textContent=p?(ph==='ready'?`${p.name} is up`:ph==='rate'?`Rate ${p.name}`:ph==='saved'?`Thank you, ${p.name}!`:`${p.name} is on`):ph==='over'?'Time is up!':every&&!I.board?'Everyone has performed!':'Set the counter';
+  $('is').textContent=!c?(every?(I.board?'Reset to start a new round.':'The scores are ready to reveal.'):'Start a plain countdown, or press Assign beside a name.'):ph==='rate'?`${c.n} of ${Math.max(need,c.n)} ratings in${everyPhone()&&phoneless()?'. Add ratings for people without phones, then save.':''}`:ph==='saved'?(next?`Ratings saved. ${next.name} is next.`:'Ratings saved. That was the last performer!'):p?.pid?`The timer also shows on ${p.name}’s phone.`:'';
   $('im').hidden=!!c&&ph!=='ready';document.querySelectorAll('#im button').forEach(x=>x.setAttribute('aria-pressed',+x.dataset.m===I.mins));
-  setHTML($('ic'),!c?b('go','Start countdown','pri'):ph==='ready'?b('go','Start the timer','pri')+b('drop','Unassign'):ph==='run'?b('pause','Pause')+b('fin',p?'Finish now':'Stop'):ph==='pause'?b('go','Resume','pri')+b('fin',p?'Finish now':'Stop')+b('drop','Cancel turn')
-    :ph==='rate'?`<button data-i="show" class="pri" ${c.n?'':'disabled'}>Show the score</button>`+b('drop','Cancel turn'):ph==='score'?(next?b('next','Next: '+esc(next.name),'pri'):b('board','Show the leaderboard','pri'))+b('drop','Done'):b('drop','Set it again','pri'));
+  setHTML($('ic'),!c?(every&&!I.board?b('board','Reveal the leaderboard','pri'):next?b('next','Next: '+esc(next.name),'pri'):'')+b('go','Start countdown',every||next?'':'pri'):ph==='ready'?b('go','Start the timer','pri')+b('drop','Unassign'):ph==='run'?b('pause','Pause')+b('fin',p?'Finish now':'Stop'):ph==='pause'?b('go','Resume','pri')+b('fin',p?'Finish now':'Stop')+b('drop','Cancel turn')
+    :ph==='rate'?`<button data-i="save" class="pri" ${c.n?'':'disabled'}>Save and move on</button>`+b('drop','Cancel turn'):ph==='saved'?(next?b('next','Next: '+esc(next.name),'pri'):b('drop','Continue','pri')):b('drop','Set it again','pri'));
   setHTML($('ih'),ph==='rate'?`<p>For people without a phone, tap their rating here:</p><div class="ten">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<button data-hand="${n}">${n}</button>`).join('')}</div>`:'');
-  setHTML($('itb'),I.players.length?`<table><thead><tr><th>Player</th><th>Score</th><th>Points</th><th>Ratings</th><th></th></tr></thead><tbody>${I.players.map(x=>`<tr class="${x.id===c?.id?'on':''}"><td><i class="dot ${x.team||''}"></i>${esc(x.name)}</td><td><b>${x.res?one(x.res.avg):'–'}</b></td><td>${x.res?x.res.sum:'–'}</td><td>${x.res?x.res.n:'–'}</td><td><button data-who="${esc(x.id)}" ${ph&&!['ready','score','over'].includes(ph)?'disabled':''}>${x.res?'Redo':'Assign'}</button><button data-rm="${esc(x.id)}" aria-label="Remove ${esc(x.name)}" ${x.id===c?.id?'disabled':''}>×</button></td></tr>`).join('')}</tbody></table>`:'<p class="none">Players appear here when they join on their phones.</p>');
-  $('ilead').disabled=!I.players.some(x=>x.res);$('itake').hidden=host||!ready;$('inet').textContent=netMsg;dial()}
+  const open=I.board,st=x=>x.id===c?.id&&ph!=='saved'?({ready:'Up next',run:'On stage',pause:'Paused',rate:'Being rated'})[ph]:x.done?'Rated':'Waiting';
+  setHTML($('itb'),I.players.length?`<table><thead><tr><th>Player</th>${open?'<th>Score</th><th>Points</th>':'<th>Status</th>'}<th></th></tr></thead><tbody>${(open?[...ranked(),...I.players.filter(x=>!x.done)]:I.players).map(x=>`<tr class="${x.id===c?.id?'on':''}"><td><i class="dot ${x.team||''}"></i>${esc(x.name)}</td>${open?`<td><b>${x.res?one(x.res.avg):'–'}</b></td><td>${x.res?x.res.sum:'–'}</td>`:`<td><span class="tag ${x.done?'ok':''}">${st(x)}</span></td>`}<td><button data-who="${esc(x.id)}" ${ph&&!['ready','saved','over'].includes(ph)?'disabled':''}>${x.done?'Go again':'Assign'}</button><button data-rm="${esc(x.id)}" aria-label="Remove ${esc(x.name)}" ${x.id===c?.id?'disabled':''}>×</button></td></tr>`).join('')}</tbody></table>`:'<p class="none">Players appear here when they join on their phones.</p>');
+  $('iprog').textContent=I.players.length?`${fin} of ${I.players.length} done. ${open?'':every?'Ready to reveal.':'Scores are hidden until everyone has performed.'}`:'';
+  $('ilead').disabled=!every||!!c&&ph!=='saved';$('itake').hidden=host||!ready;$('inet').textContent=netMsg;dial()}
 $('solo').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.type==='submit'&&b.closest('form'))return;const d=b.dataset;
   if(b.id==='itake')return claim();if(!host){netMsg=ready?'Another window is running the games':'Still connecting, one moment';return show()}
   if(d.m){I.mins=+d.m;if(I.cur)I.cur.len=I.cur.left=I.mins*60000;pushI()}
   else if(d.who){setCur(d.who)}
-  else if(d.rm){const x=I.players.find(p=>p.id===d.rm);I.players=I.players.filter(p=>p!==x);if(x?.pid)I.gone.push(x.pid);pushI()}
+  else if(d.rm){const x=I.players.find(p=>p.id===d.rm);I.players=I.players.filter(p=>p!==x);delete R[d.rm];if(x?.pid)I.gone.push(x.pid);pushI()}
   else if(d.hand)rated('h'+rid(),I.cur.k,+d.hand);
   else if(b.id==='ilead'||d.i==='board')return board();
   else if(b.id==='izero'){if(!d.a){d.a=1;b.textContent='Click again to clear all scores';setTimeout(()=>{delete d.a;b.textContent='Reset individual games'},4000);return}
-    delete d.a;b.textContent='Reset individual games';clearTimeout(autoLead);I={...blankI(),open:true};V={};roster();pushI()}
+    delete d.a;b.textContent='Reset individual games';clearTimeout(autoLead);I={...blankI(),open:true,where:'solo'};V={};R={};roster();pushI()}
   else if(d.i==='go')runClock();else if(d.i==='pause'){I.cur.left=togo();I.cur.phase='pause';pushI()}
   else if(d.i==='fin'){if(I.cur.id)timeUp();else setCur()}
-  else if(d.i==='drop')setCur();else if(d.i==='show')reveal1();
-  else if(d.i==='next'){const x=I.players.find(p=>!p.res&&p.id!==I.cur?.id);if(x)setCur(x.id)}
+  else if(d.i==='drop')setCur();else if(d.i==='save')saveTurn();
+  else if(d.i==='next'){const x=nextUp();if(x)setCur(x.id)}
   show()});
-$('iadd').onsubmit=e=>{e.preventDefault();const n=$('iname').value.trim();if(!n||!host)return;I.players.push({id:'n'+rid(),pid:null,name:n,team:'',res:null});$('iname').value='';pushI();show()};
+$('iadd').onsubmit=e=>{e.preventDefault();const n=$('iname').value.trim();if(!n||!host)return;I.players.push({id:'n'+rid(),pid:null,name:n,team:'',done:false});$('iname').value='';pushI();show()};
 let lt=0;
-async function board(){clearTimeout(autoLead);const my=++lt,ok=()=>my===lt,nap=ms=>new Promise(f=>setTimeout(f,ms)),a=ranked();if(!a.length)return;
+async function board(){if(!I.players.length||I.players.some(p=>!p.done))return;clearTimeout(autoLead);const my=++lt,ok=()=>my===lt,nap=ms=>new Promise(f=>setTimeout(f,ms)),a=ranked();if(!a.length)return;
   const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,top=a.filter(p=>p.rank===1),rest=a.filter(p=>p.rank>1),L=$('lead'),champ=$('champ'),R=$('rows');
   document.querySelectorAll('#lead .cf').forEach(x=>x.remove());L.className='';champ.innerHTML='<div class="wait"><span>?</span></div>';champ.className='';
   R.innerHTML=rest.map(p=>`<div class="lr r${p.rank}"><b class="rk">${p.rank<4?`<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M11 2h7l4 12h-7zM29 2h-7l-4 12h7z" fill="#cf1019"/><circle cx="20" cy="25" r="13"/><text x="20" y="31" text-anchor="middle">${p.rank}</text></svg>`:p.rank}</b><span class="nm"><i class="dot ${p.team||''}"></i>${esc(p.name)}</span><span class="br"><i data-w="${p.res.avg*10}"></i></span><b class="sc">${one(p.res.avg)}</b></div>`).join('');
@@ -226,18 +238,19 @@ async function board(){clearTimeout(autoLead);const my=++lt,ok=()=>my===lt,nap=m
   else{await nap(900);for(const x of els){if(!ok())return;on(x);x.scrollIntoView({block:'nearest',behavior:'smooth'});PARTY.play('riff');await nap(gap)}
     if(!ok())return;L.classList.add('drum');champ.scrollIntoView({block:'nearest',behavior:'smooth'});PARTY.play('roll');await nap(2300);if(!ok())return;L.classList.remove('drum');crown();PARTY.play('win');PARTY.confetti(L);
     setTimeout(()=>{if(ok()&&L.open)PARTY.confetti(L)},1800)}
-  if(host){I.board=true;I.cur=null;pushI()}show()}
+  if(host){I.board=true;I.cur=null;I.final=a.map(p=>[p.id,p.rank,p.res.avg]);pushI()}show()}
 $('lagain').onclick=()=>board();$('lclose').onclick=()=>$('lead').close();$('lead').addEventListener('close',()=>{lt++;document.querySelectorAll('#lead .cf').forEach(x=>x.remove());show()});
 function soloCard(){const c=I.cur,p=who(),mineTurn=p&&p.pid===me.pid,ph=c?.phase,box=(t,b='')=>`<div class="it"><h2>${t}</h2>${b}</div>`,clk='<p class="pc big"></p>';
-  if(I.board){const r=ranked().find(x=>x.pid===me.pid);return box(r?`You finished ${nth(r.rank)} of ${ranked().length}`:'The leaderboard is up!',r?`<p>Your score is ${one(r.res.avg)} out of 10.</p>`:'<p>Look at the big screen.</p>')}
+  if(I.board){const f=I.final||[],r=f.find(x=>I.players.find(q=>q.id===x[0])?.pid===me.pid);return box(r?`You finished ${nth(r[1])} of ${f.length}`:'The leaderboard is up!',r?`<p>Your score is ${one(r[2])} out of 10.</p>`:'<p>Look at the big screen.</p>')}
+  if(!p&&I.players.length&&I.players.every(x=>x.done))return box('Everyone has performed!','<p>Watch the big screen for the leaderboard.</p>');
   if(!p)return box('You’re in!','<p>Watch the big screen. Your phone will tell you when it is your turn, or time to rate someone.</p>');
   const n=esc(p.name);
-  if(mineTurn)return ph==='ready'?box('You’re up next!',clk+'<p>The timer starts when the host says go.</p>'):ph==='rate'?box('Time! Well done.','<p>The others are rating you now.</p>'):ph==='score'?box(`You scored ${one(c.avg)} out of 10`):box(ph==='pause'?'Paused':'You’re on!',clk);
+  if(mineTurn)return ph==='ready'?box('You’re up next!',clk+'<p>The timer starts when the host says go.</p>'):ph==='rate'?box('Time! Well done.','<p>The others are rating you now.</p>'):ph==='saved'?box('Your ratings are in!','<p>Scores stay secret until the leaderboard.</p>'):box(ph==='pause'?'Paused':'You’re on!',clk);
   if(ph==='rate'){const m=myRate?.c===c.k?myRate.m:0;return box(`Rate ${n}`,`<p>${m?`You gave ${m}. Tap another number to change it.`:'1 is poor, 10 is amazing.'}</p><div class="ten">${[1,2,3,4,5,6,7,8,9,10].map(i=>`<button data-rate="${i}" aria-pressed="${i===m}">${i}</button>`).join('')}</div>`)}
-  return ph==='score'?box(`${n} scored ${one(c.avg)} out of 10`):box(ph==='ready'?`${n} is up next`:`${n} is on`,clk+'<p>Watch closely. You’ll rate them when the time is up.</p>')}
+  return ph==='saved'?box('Thanks for rating!','<p>Scores stay secret until the leaderboard.</p>'):box(ph==='ready'?`${n} is up next`:`${n} is on`,clk+'<p>Watch closely. You’ll rate them when the time is up.</p>')}
 function phoneClock(){const e=document.querySelector('.pc');if(e){const t=mmss(togo());if(e.textContent!==t)e.textContent=t;e.classList.toggle('end',I.cur?.phase==='run'&&togo()<=10000)}}
 
-document.addEventListener('view',e=>{if(stage()){if(ready)claim();if(host&&I.open!==(e.detail==='solo')){I.open=e.detail==='solo';pushI()}}if(e.detail==='join')hello();show()});
+document.addEventListener('view',e=>{if(stage()){if(ready)claim();}if(host&&e.detail!=='join'){whereNow(e.detail);pushI()}if(e.detail==='join')hello();show()});
 document.addEventListener('net',e=>{netMsg=e.detail?'Phones can join':'Connection lost. Reconnecting…';show()});
 connect();
 }

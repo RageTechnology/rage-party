@@ -16,7 +16,7 @@ button{cursor:pointer;min-height:44px}
 :focus-visible{outline:4px solid #fff;outline-offset:3px}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style><link rel="stylesheet" href="games.css?v=4"></head><body data-v="home">
+</style><link rel="stylesheet" href="games.css?v=5"></head><body data-v="home">
 
 <style>
 header{background:#000;border-bottom:4px solid var(--red);padding:8px clamp(16px,3vw,48px);display:flex;flex-wrap:wrap;gap:12px 32px;align-items:center;justify-content:space-between}
@@ -94,7 +94,7 @@ aside h2{font-size:15px}
   <div class="pick">
     <div class="fan"><div></div><div></div><button class="tk" id="go"><i id="tree"></i><span><span class="big">Raffle draw</span><span id="hsub"></span><u id="hgo">Start the draw</u></span></button></div>
     <div class="fan grn"><div></div><div></div><button class="tk" id="goteam"><i><svg viewBox="0 0 60 60"><rect width="60" height="60" rx="8" fill="#0a0f1c"/><path d="M5 5h25v25H5zM30 30h25v25H30z" fill="#46526b"/><circle cx="18" cy="18" r="9" fill="#cf1019" stroke="#fff" stroke-width="2"/><circle cx="42" cy="42" r="9" fill="#12824a" stroke="#fff" stroke-width="2"/></svg></i><span><span class="big">Team games</span><span>Red against Green</span><u>Open the games</u></span></button></div>
-    <div class="fan gld"><div></div><div></div><button class="tk" id="gosolo"><i id="cup"></i><span><span class="big">Individual games</span><span>Timer, ratings, trophy</span><u>Take the stage</u></span></button></div>
+    <div class="fan gld"><div></div><div></div><button class="tk" id="gosolo"><i id="cup"></i><span><span class="big">Individual games</span><span>Talent performances</span><u>Take the stage</u></span></button></div>
     <button id="again">Start a new raffle draw</button>
   </div>
   <div class="wins" id="wins"></div>
@@ -130,9 +130,9 @@ aside h2{font-size:15px}
     <div id="ih"></div>
   </div>
   <div class="tally">
-    <div class="tcard"><h2>Tally table</h2><div id="itb"></div>
+    <div class="tcard"><h2>Performers</h2><p id="iprog"></p><div id="itb"></div>
       <form id="iadd"><label for="iname">Add someone without a phone</label><input id="iname" maxlength="24" autocomplete="off" placeholder="Name"><button>Add</button></form>
-      <div class="row"><button class="pri" id="ilead">Show the leaderboard</button><button id="izero">Reset individual games</button><button id="itake" hidden>Run from this window</button></div></div>
+      <div class="row"><button class="pri" id="ilead">Reveal the leaderboard</button><button id="izero">Reset individual games</button><button id="itake" hidden>Run from this window</button></div></div>
     <div class="joinbox slim"><img alt="QR code for the join page" width="130" height="130"><div><h2>Join to play and rate</h2><p></p><p id="inet"></p></div></div>
   </div>
 </section>
@@ -238,7 +238,7 @@ const fresh=(prizes,oops)=>({prizes,oops,slots:mix([...prizes.keys(),...Array(oo
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
 const ok=s=>s&&Array.isArray(s.slots)&&Array.isArray(s.prizes)&&Array.isArray(s.picks);
 
-function show(v){view=document.body.dataset.v=v;scrollTo(0,0);draw();document.dispatchEvent(new CustomEvent('view',{detail:v}))}
+function show(v){try{sessionStorage.setItem('rage-view',v)}catch{}view=document.body.dataset.v=v;scrollTo(0,0);draw();document.dispatchEvent(new CustomEvent('view',{detail:v}))}
 function draw(){
   const by=new Map(S.picks.map(p=>[p.t,p])),n=S.slots.length;
   $('board').style.setProperty('--c',n<=4?2:n<=9?3:n<=16?4:5);
@@ -255,7 +255,7 @@ function draw(){
   $('ttl').textContent=view==='home'?'End of year party':view==='games'?'Team games':view==='join'?'Rage party games':view==='solo'?'Individual games':left?'Pick a ticket':'All prizes won';
   $('hsub').textContent=!l?`${S.prizes.length} prizes, ${n} tickets`:left?`${more} ticket${more>1?'s':''} still on the board`:'All prizes won';
   $('hgo').textContent=!l?'Start the draw':left?'Continue the draw':'See the winners';$('again').hidden=!l;
-  if(view==='solo')$('msg').textContent='Everyone else rates from 1 to 10. The score is the average.';else if(view==='games')$('msg').textContent='A game win is 3 points, a draw is 1 each.';else if(view==='home')$('msg').textContent=l?'Your last raffle draw is saved.':'';
+  if(view==='solo')$('msg').textContent='Everyone else rates from 1 to 10. Scores stay hidden until the leaderboard.';else if(view==='games')$('msg').textContent='A game win is 3 points, a draw is 1 each.';else if(view==='home')$('msg').textContent=l?'Your last raffle draw is saved.':'';
   $('wins').innerHTML=S.prizes.map(p=>`<div>${art(p)}${esc(short(p))}</div>`).join('');
   document.body.classList.toggle('noprize',!!S.hide);$('hide').textContent=S.hide?'Show prizes':'Hide prizes';
   $('undo').disabled=!l;$('snd').textContent=S.mute?'Sound off':'Sound on';
@@ -355,11 +355,12 @@ $('sf').onsubmit=e=>{e.preventDefault();const p=$('pz').value.split('\n').map(s=
   S=fresh(p,o);save();$('setup').close();view==='home'?draw():intro()};
 
 function start(d){let s=d?.S;if(!ok(s))try{s=JSON.parse(localStorage.getItem(KEY))}catch{}
-  S=ok(s)?s:fresh(PRIZES,4);if(d?.who)$('who').value=d.who;save();show(location.hash.startsWith('#join')?'join':d?.view==='games'||d?.view==='solo'?d.view:d?.view==='play'||d?.view==='intro'?'play':'home')}
+  S=ok(s)?s:fresh(PRIZES,4);if(d?.who)$('who').value=d.who;let was='';try{was=sessionStorage.getItem('rage-view')}catch{}
+  save();show(location.hash.startsWith('#join')?'join':was==='games'||was==='solo'?was:was==='play'&&S.picks.length?'play':d?.view==='games'||d?.view==='solo'?d.view:d?.view==='play'||d?.view==='intro'?'play':'home')}
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({S,view,who:$('who').value}));
 hot?.ready?hot.ready(start):start(hot?.data??{});
 }
 </script>
-<script src="mqtt.min.js"></script><script src="qrcode.js"></script><script src="net.js?v=4"></script><script src="chess.js"></script><script src="engines.js"></script><script src="content.js"></script><script src="games.js?v=4"></script>
+<script src="mqtt.min.js"></script><script src="qrcode.js"></script><script src="net.js?v=5"></script><script src="chess.js"></script><script src="engines.js"></script><script src="content.js"></script><script src="games.js?v=5"></script>
 </body></html>

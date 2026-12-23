@@ -16,7 +16,7 @@ button{cursor:pointer;min-height:44px}
 :focus-visible{outline:4px solid #fff;outline-offset:3px}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style><link rel="stylesheet" href="games.css?v=5"></head><body data-v="home">
+</style><link rel="stylesheet" href="games.css?v=6"></head><body data-v="home">
 
 <style>
 header{background:#000;border-bottom:4px solid var(--red);padding:8px clamp(16px,3vw,48px);display:flex;flex-wrap:wrap;gap:12px 32px;align-items:center;justify-content:space-between}
@@ -94,7 +94,7 @@ aside h2{font-size:15px}
   <div class="pick">
     <div class="fan"><div></div><div></div><button class="tk" id="go"><i id="tree"></i><span><span class="big">Raffle draw</span><span id="hsub"></span><u id="hgo">Start the draw</u></span></button></div>
     <div class="fan grn"><div></div><div></div><button class="tk" id="goteam"><i><svg viewBox="0 0 60 60"><rect width="60" height="60" rx="8" fill="#0a0f1c"/><path d="M5 5h25v25H5zM30 30h25v25H30z" fill="#46526b"/><circle cx="18" cy="18" r="9" fill="#cf1019" stroke="#fff" stroke-width="2"/><circle cx="42" cy="42" r="9" fill="#12824a" stroke="#fff" stroke-width="2"/></svg></i><span><span class="big">Team games</span><span>Red against Green</span><u>Open the games</u></span></button></div>
-    <div class="fan gld"><div></div><div></div><button class="tk" id="gosolo"><i id="cup"></i><span><span class="big">Individual games</span><span>Talent performances</span><u>Take the stage</u></span></button></div>
+    <div class="fan gld"><div></div><div></div><button class="tk" id="gosolo"><i id="cup"></i><span><span class="big">Individual games</span><span>Talent show and quick fire quiz</span><u>Take the stage</u></span></button></div>
     <button id="again">Start a new raffle draw</button>
   </div>
   <div class="wins" id="wins"></div>
@@ -121,6 +121,8 @@ aside h2{font-size:15px}
   </div>
 </section>
 <section id="solo" aria-label="Individual games">
+  <nav class="tabs" id="stabs"><button data-tab="talent">Talent performances</button><button data-tab="flash">Quick fire quiz</button></nav>
+  <div id="flash" hidden></div>
   <div class="count">
     <p id="iw" class="say"></p>
     <div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54"/><circle id="arc" cx="60" cy="60" r="54" pathLength="100"/></svg><div><b class="big" id="it"></b><span id="iu"></span></div></div>
@@ -255,7 +257,7 @@ function draw(){
   $('ttl').textContent=view==='home'?'End of year party':view==='games'?'Team games':view==='join'?'Rage party games':view==='solo'?'Individual games':left?'Pick a ticket':'All prizes won';
   $('hsub').textContent=!l?`${S.prizes.length} prizes, ${n} tickets`:left?`${more} ticket${more>1?'s':''} still on the board`:'All prizes won';
   $('hgo').textContent=!l?'Start the draw':left?'Continue the draw':'See the winners';$('again').hidden=!l;
-  if(view==='solo')$('msg').textContent='Everyone else rates from 1 to 10. Scores stay hidden until the leaderboard.';else if(view==='games')$('msg').textContent='A game win is 3 points, a draw is 1 each.';else if(view==='home')$('msg').textContent=l?'Your last raffle draw is saved.':'';
+  if(view==='solo')$('msg').textContent='Scores stay hidden until the leaderboard.';else if(view==='games')$('msg').textContent='A game win is 3 points, a draw is 1 each.';else if(view==='home')$('msg').textContent=l?'Your last raffle draw is saved.':'';
   $('wins').innerHTML=S.prizes.map(p=>`<div>${art(p)}${esc(short(p))}</div>`).join('');
   document.body.classList.toggle('noprize',!!S.hide);$('hide').textContent=S.hide?'Show prizes':'Hide prizes';
   $('undo').disabled=!l;$('snd').textContent=S.mute?'Sound off':'Sound on';
@@ -341,7 +343,7 @@ const fill=()=>{if(document.fullscreenEnabled&&!document.fullscreenElement)docum
 document.addEventListener('fullscreenchange',()=>{$('full').textContent=document.fullscreenElement?'Exit full screen':'Full screen'});
 $('go').onclick=()=>{fill();S.picks.length?show('play'):intro()};
 $('hide').onclick=()=>{S.hide=!S.hide;save();draw()};
-window.PARTY={show,play,confetti,fill:()=>fill()};
+window.PARTY={muted:()=>S.mute,show,play,confetti,fill:()=>fill()};
 $('gosolo').onclick=()=>{fill();show('solo')};
 $('goteam').onclick=()=>{fill();show('games')};
 $('gohome').onclick=()=>show('home');$('skip').onclick=end;$('tree').innerHTML=star;
@@ -362,5 +364,5 @@ hot?.snapshot?.(()=>({S,view,who:$('who').value}));
 hot?.ready?hot.ready(start):start(hot?.data??{});
 }
 </script>
-<script src="mqtt.min.js"></script><script src="qrcode.js"></script><script src="net.js?v=5"></script><script src="chess.js"></script><script src="engines.js"></script><script src="content.js"></script><script src="games.js?v=5"></script>
+<script src="mqtt.min.js"></script><script src="qrcode.js"></script><script src="net.js?v=6"></script><script src="chess.js"></script><script src="engines.js"></script><script src="content.js"></script><script src="flashbank.js?v=6"></script><script src="sounds.js?v=7"></script><script src="games.js?v=6"></script>
 </body></html>

@@ -16,7 +16,7 @@ button{cursor:pointer;min-height:44px}
 :focus-visible{outline:4px solid #fff;outline-offset:3px}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style><link rel="stylesheet" href="games.css?v=6"></head><body data-v="home">
+</style><link rel="stylesheet" href="games.css?v=9"></head><body data-v="home">
 
 <style>
 header{background:#000;border-bottom:4px solid var(--red);padding:8px clamp(16px,3vw,48px);display:flex;flex-wrap:wrap;gap:12px 32px;align-items:center;justify-content:space-between}
@@ -94,7 +94,7 @@ aside h2{font-size:15px}
   <div class="pick">
     <div class="fan"><div></div><div></div><button class="tk" id="go"><i id="tree"></i><span><span class="big">Raffle draw</span><span id="hsub"></span><u id="hgo">Start the draw</u></span></button></div>
     <div class="fan grn"><div></div><div></div><button class="tk" id="goteam"><i><svg viewBox="0 0 60 60"><rect width="60" height="60" rx="8" fill="#0a0f1c"/><path d="M5 5h25v25H5zM30 30h25v25H30z" fill="#46526b"/><circle cx="18" cy="18" r="9" fill="#cf1019" stroke="#fff" stroke-width="2"/><circle cx="42" cy="42" r="9" fill="#12824a" stroke="#fff" stroke-width="2"/></svg></i><span><span class="big">Team games</span><span>Red against Green</span><u>Open the games</u></span></button></div>
-    <div class="fan gld"><div></div><div></div><button class="tk" id="gosolo"><i id="cup"></i><span><span class="big">Individual games</span><span>Talent show and quick fire quiz</span><u>Take the stage</u></span></button></div>
+    <div class="fan gld"><div></div><div></div><button class="tk" id="gosolo"><i id="cup"></i><span><span class="big">Individual games</span><span>Talent, quick fire and Whot</span><u>Take the stage</u></span></button></div>
     <button id="again">Start a new raffle draw</button>
   </div>
   <div class="wins" id="wins"></div>
@@ -121,8 +121,8 @@ aside h2{font-size:15px}
   </div>
 </section>
 <section id="solo" aria-label="Individual games">
-  <nav class="tabs" id="stabs"><button data-tab="talent">Talent performances</button><button data-tab="flash">Quick fire quiz</button></nav>
-  <div id="flash" hidden></div>
+  <nav class="tabs" id="stabs"><button data-tab="talent">Talent performances</button><button data-tab="flash">Quick fire quiz</button><button data-tab="whot">Whot</button></nav>
+  <div id="flash" hidden></div><div id="whot" hidden></div>
   <div class="count">
     <p id="iw" class="say"></p>
     <div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54"/><circle id="arc" cx="60" cy="60" r="54" pathLength="100"/></svg><div><b class="big" id="it"></b><span id="iu"></span></div></div>
@@ -164,9 +164,13 @@ footer button:disabled{opacity:.4;pointer-events:none}
   <button id="hide" class="p">Hide prizes</button>
   <button id="edit" class="h">Edit prizes</button>
   <button id="snd">Sound on</button>
+  <button id="dicebtn">Roll dice</button>
   <button id="full" class="h">Full screen</button>
   <button id="new" class="p">New draw</button>
+  <button id="wipebtn">Reset everything</button>
 </footer>
+<dialog id="dicebox" aria-label="Dice roller"><h2>Roll the dice</h2><div class="row" id="dn"><button data-n="1">1 die</button><button data-n="2">2 dice</button><button data-n="3">3 dice</button></div><div id="cubes"></div><p class="big" id="dsum" role="status"></p><div class="row"><button class="pri" id="droll">Roll again</button><button id="dclose">Close</button></div></dialog>
+<dialog id="wipebox" class="d"><form method="dialog"><h2>Reset everything?</h2><p>This clears the raffle draw and winners, every team match, the scores and debate, all talent ratings, the quiz and Whot. Everyone will have to join again on their phones.</p><p>Your prize list stays as it is. This can’t be undone.</p><div><button type="submit" id="wipego">Yes, reset everything</button><button type="button" id="wipeno">Keep playing</button></div></form></dialog>
 
 <style>
 dialog{border:0;padding:0;color:inherit}
@@ -343,7 +347,7 @@ const fill=()=>{if(document.fullscreenEnabled&&!document.fullscreenElement)docum
 document.addEventListener('fullscreenchange',()=>{$('full').textContent=document.fullscreenElement?'Exit full screen':'Full screen'});
 $('go').onclick=()=>{fill();S.picks.length?show('play'):intro()};
 $('hide').onclick=()=>{S.hide=!S.hide;save();draw()};
-window.PARTY={muted:()=>S.mute,show,play,confetti,fill:()=>fill()};
+window.PARTY={reset:()=>{S=fresh(S.prizes,S.oops);save()},muted:()=>S.mute,show,play,confetti,fill:()=>fill()};
 $('gosolo').onclick=()=>{fill();show('solo')};
 $('goteam').onclick=()=>{fill();show('games')};
 $('gohome').onclick=()=>show('home');$('skip').onclick=end;$('tree').innerHTML=star;
@@ -364,5 +368,5 @@ hot?.snapshot?.(()=>({S,view,who:$('who').value}));
 hot?.ready?hot.ready(start):start(hot?.data??{});
 }
 </script>
-<script src="mqtt.min.js"></script><script src="qrcode.js"></script><script src="net.js?v=6"></script><script src="chess.js"></script><script src="engines.js"></script><script src="content.js"></script><script src="flashbank.js?v=8"></script><script src="sounds.js?v=7"></script><script src="games.js?v=8"></script>
+<script src="mqtt.min.js"></script><script src="qrcode.js"></script><script src="net.js?v=6"></script><script src="chess.js"></script><script src="engines.js?v=9"></script><script src="content.js?v=9"></script><script src="whot.js?v=9"></script><script src="flashbank.js?v=8"></script><script src="sounds.js?v=7"></script><script src="games.js?v=9"></script><script src="extras.js?v=9"></script>
 </body></html>

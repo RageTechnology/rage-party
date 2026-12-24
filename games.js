@@ -5,11 +5,12 @@ const $=i=>document.getElementById(i),{G,other,TEAM}=ENG,KEY='rage-games-1',ME='
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const rid=()=>Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>(b%36).toString(36)).join('');
 const load=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}},keep=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
-const mine=rid(),blank=()=>({round:1,score:{R:0,G:0},quiz:null,deb:{topic:'',yes:'R',used:[]},host:'',at:0});
+const mine=rid(),blank=()=>({round:1,score:{R:0,G:0},ep:'',deb:{topic:'',yes:'R',used:[]},host:'',at:0});
 const blankI=()=>({open:false,tab:'talent',mins:3,players:[],gone:[],cur:null,board:false,final:null,where:''});
 let R={};
 const blankF=()=>({phase:'off'});let F=blankF(),H={};
-let S=blank(),T={},I=blankI(),V={},db=null,room=null,host=false,peers=[],focus=null,sel=null,ready=false,seen={},ans={},netMsg='Connecting phones…';
+const blankW=()=>({phase:'off'});let W=blankW();
+let S=blank(),T={},I=blankI(),V={},db=null,room=null,host=false,peers=[],focus=null,sel=null,ready=false,seen={},netMsg='Connecting phones…';
 const view=()=>document.body.dataset.v;
 
 /* ---------- sync ---------- */
@@ -18,33 +19,44 @@ async function flush(id){if(busy[id]||!(id in queue)||!db)return;busy[id]=true;c
   try{const d=db.doc('live/'+id);await(j===null?d.delete():d.set({j,at:Date.now()}));if(netMsg.startsWith('Phones can’t'))net()}
   catch(e){if(!(id in queue))queue[id]=j;netMsg='Phones can’t see updates right now. Retrying…';show();setTimeout(()=>{busy[id]=false;flush(id)},2500);return}
   busy[id]=false;flush(id)}
-function push(id,obj){keep(KEY,{S,T,I,V,R,F,H});if(db){queue[id]=obj?JSON.stringify(obj):null;flush(id)}}
+function push(id,obj){keep(KEY,{S,T,I,V,R,F,H,W});if(db){queue[id]=obj?JSON.stringify(obj):null;flush(id)}}
+const sane=t=>!!G[t?.type]&&(t.type!=='ludo'||t.st.R.length===8); // older ludo matches had four pieces a side
 const pushF=()=>push('flash',F);
+// phones get the hands and the size of the market, never the order of the cards in it
+const pushW=()=>push('whot',W.deck?{...W,deck:undefined,market:W.deck.length,pile:W.pile.slice(-1)}:W);
 const pushI=()=>{I.at=Date.now();push('solo',I)};
-const whereNow=v=>{I.where=v;I.open=v==='solo'||v!=='games'&&(!!I.cur?.id||I.tab==='flash'&&F.phase!=='off')};
+const whereNow=v=>{I.where=v;I.open=v==='solo'||v!=='games'&&(!!I.cur?.id||I.tab==='flash'&&F.phase!=='off'||I.tab==='whot'&&W.phase!=='off')};
 const pushS=()=>{S.at=Date.now();push('state',S)},pushT=t=>push('t-'+t.id,t);
 const stage=()=>view()==='games'||view()==='solo';
-function claim(){if(host||!stage())return;host=true;S.host=mine;if(I.cur?.phase==='run')I.cur.phase='pause';whereNow(view());pushS();Object.values(T).forEach(pushT);pushI();if(['read','ask','wait'].includes(F.phase))askQ(F.i);else pushF();readPeers();show()}
-function absorb(docs){const t={};let s=null,i=null,f=null;for(const d of docs){let v;try{v=JSON.parse(d.data().j)}catch{continue}if(!v)continue;if(d.id==='state')s=v;else if(d.id==='solo')i=v;else if(d.id==='flash')f=v;else if(d.id.startsWith('t-')&&G[v.type])t[v.id]=v}
-  if(host){if(s&&s.host!==mine&&s.at>S.at){host=false;stopQuiz()}else return}
-  if(s)S={...blank(),...s};T=t;if(f){F=f;gotF()}if(i){I={...blankI(),...i};if(I.cur?.phase==='run'&&I.at!==lastAt){lastAt=I.at;endAt=Date.now()+I.cur.left}}show()}
+function claim(){if(host||!stage())return;host=true;S.host=mine;S.ep||=rid();if(W.phase==='play'&&!W.deck)W.deck=WHOT.rebuild(W);if(I.cur?.phase==='run')I.cur.phase='pause';whereNow(view());pushS();Object.values(T).forEach(pushT);pushI();pushW();if(['read','ask','wait'].includes(F.phase))askQ(F.i);else pushF();readPeers();show()}
+function absorb(docs){const t={};let s=null,i=null,f=null,w=null;for(const d of docs){let v;try{v=JSON.parse(d.data().j)}catch{continue}if(!v)continue;if(d.id==='state')s=v;else if(d.id==='solo')i=v;else if(d.id==='flash')f=v;else if(d.id==='whot')w=v;else if(d.id.startsWith('t-')&&sane(v))t[v.id]=v}
+  if(host){if(s&&s.host!==mine&&s.at>S.at){host=false}else return}
+  if(s)S={...blank(),...s};T=t;if(w){W=w;gotW()}syncEp();if(f){F=f;gotF()}if(i){I={...blankI(),...i};if(I.cur?.phase==='run'&&I.at!==lastAt){lastAt=I.at;endAt=Date.now()+I.cur.left}}show()}
 function net(){netMsg=room&&db?'Phones can join':'Phones can’t connect here. Play on this screen.'}
 
 async function connect(){
-  const old=load(KEY);if(old?.S){S={...blank(),...old.S,host:''};T=old.T||{};I={...blankI(),...old.I};V=old.V||{};R=old.R||{};F=old.F||blankF();H=old.H||{};I.players.forEach(p=>{if(p.res){R[p.id]=p.res;p.done=true;delete p.res}})}
+  const old=load(KEY);if(old?.S){S={...blank(),...old.S,host:''};T=Object.fromEntries(Object.entries(old.T||{}).filter(x=>sane(x[1])));W=old.W||blankW();I={...blankI(),...old.I};V=old.V||{};R=old.R||{};F=old.F||blankF();H=old.H||{};I.players.forEach(p=>{if(p.res){R[p.id]=p.res;p.done=true;delete p.res}})}
   show();
   const use=n=>{try{return window.claude?.use?Promise.resolve(window.claude.use(n)).catch(()=>null):Promise.resolve(null)}catch{return Promise.resolve(null)}};
   use('user').then(async u=>{let own=true;try{own=u?await u.isOwner():true}catch{}if(own===false&&view()!=='join')PARTY.show('join')});
-  use('room').then(r=>{room=r;net();if(r){r.onPeers(c=>{peers=c.peers;host?readPeers():0;show()},()=>{room=null;net();show()});hello()}show()});
+  use('room').then(r=>{room=r;net();if(r){r.onPeers(c=>{raw=c.peers;peers=raw.filter(current);host?readPeers():0;show()},()=>{room=null;net();show()});hello()}show()});
   const go=()=>{if(!ready){ready=true;claim();show()}},timer=setTimeout(go,window.HOSTED&&view()!=='join'?700:10000);
   use('db').then(async d=>{db=d;net();
     if(d){try{const q=await d.collection('live').get();
-        if(host){Object.keys(T).forEach(i=>pushT(T[i]));q.docs.forEach(x=>{if(x.id!=='state'&&x.id!=='solo'&&x.id!=='flash'&&!T[x.id.slice(2)])push(x.id,null)});pushS();pushI();pushF()}
+        if(host){Object.keys(T).forEach(i=>pushT(T[i]));q.docs.forEach(x=>{if(x.id!=='state'&&x.id!=='solo'&&x.id!=='flash'&&x.id!=='whot'&&!T[x.id.slice(2)])push(x.id,null)});pushS();pushI();pushF();pushW()}
         else{let s=null;q.docs.forEach(x=>{if(x.id==='state')try{s=JSON.parse(x.data().j)}catch{}});if(view()==='join'||s&&s.at>=S.at)absorb(q.docs)}
       }catch{}
       d.collection('live').onSnapshot(q=>absorb(q.docs),()=>{db=null;net();show()})}
     clearTimeout(timer);go();show()});
 }
+
+/* ---------- reset everything ---------- */
+// Every full reset gets a new stamp. A phone that joined under an older stamp is ignored and sent back to the join form.
+let raw=[];const current=p=>!S.ep||p.presence?.ep===S.ep;
+function syncEp(){if(view()!=='join'||!S.ep||!me.team||me.ep===S.ep)return;if(!me.ep){me.ep=S.ep;keep(ME,me);sess(me);hello();return}
+  me={pid:me.pid,name:'',team:'',ep:''};keep(ME,me);sess(me);closed.clear();sel=sent=myRate=null;$('jn').value='';room?.presence({pid:null,name:null,team:null,a:null,ep:null}).catch(()=>{});$('jm').textContent='The host has started afresh. Join again to play.'}
+function wipe(){clearTimeout(autoLead);clearTimeout(fT);clearTimeout(allIn.t);allIn.t=null;SND.stop();halt();tl=len;clock();host=true;Object.keys(T).forEach(i=>push('t-'+i,null));
+  S={...blank(),host:mine,ep:rid()};T={};I={...blankI(),where:view()};V={};R={};F=blankF();H={};W=blankW();wOut.clear();focus=sel=null;peers=[];pushS();pushI();pushF();pushW();show()}
 
 /* ---------- master: what players asked for ---------- */
 function readPeers(){if(!host)return;roster();for(const p of peers){const q=p.presence||{},a=q.a;if(typeof q.pid!=='string'||!TEAM[q.team]||!a||!(a.n>(seen[q.pid]||0)))continue;seen[q.pid]=a.n;
@@ -54,20 +66,12 @@ function readPeers(){if(!host)return;roster();for(const p of peers){const q=p.pr
   else if(a.k==='mv'&&t&&a.v===t.v&&t.seats[q.team]?.pid===who.pid)act(t,q.team,String(a.m));
   else if(a.k==='rate')rated(who.pid,a.c,a.m);
   else if(a.k==='fl')hitF(who,q.team,a);
-  else if(a.k==='ans'&&S.quiz?.phase==='ask'&&a.q===S.quiz.id+S.quiz.i&&a.m>=0&&a.m<4)ans[who.pid]={team:q.team,m:+a.m}}}
+  else if(a.k==='wh')hitW(who.pid,a)}}
 function begin(t){t.v++;if(t.seats.R&&t.seats.G&&t.status==='open')t.status='play';pushT(t);show()}
 function act(t,team,m){const g=G[t.type];if(t.status!=='play'||g.turn(t.st)!==team||!g.moves(t.st).includes(m))return;
   t.st=g.apply(t.st,m);t.v++;PARTY.play('tick');const o=g.over(t.st);if(o)finish(t,o.w,o.why);else pushT(t);show()}
 function finish(t,w,why){if(t.status==='done')return;t.status='done';t.v++;t.res={w,why};if(w)S.score[w]+=3;else{S.score.R++;S.score.G++}pushT(t);pushS();PARTY.play('win');show()}
-function open(type){const t={id:rid(),type,status:'open',v:1,n:Date.now(),seats:{R:null,G:null},st:G[type].init(crypto.getRandomValues(new Uint8Array(1))[0]%2?'R':'G')};T[t.id]=t;focus=t.id;sel=null;pushT(t);show()}
-
-/* ---------- quiz ---------- */
-let qt,left=0;const stopQuiz=()=>clearInterval(qt);
-function ask(i){const q=S.quiz;q.i=i;q.phase='ask';ans={};left=20;pushS();stopQuiz();show();qt=setInterval(()=>{if(--left<=0)reveal();else show()},1000)}
-function newQuiz(){const a=[...QUIZ.keys()];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}S.quiz={id:rid(),qs:a.slice(0,10),i:0,phase:'ask',pts:{R:0,G:0},hit:null};focus='quiz';ask(0)}
-function reveal(){stopQuiz();const q=S.quiz,right=QUIZ[q.qs[q.i]][2],h={R:[0,0],G:[0,0]};for(const a of Object.values(ans)){h[a.team][1]++;if(a.m===right)h[a.team][0]++}
-  q.hit=h;q.phase='show';const r=h.R[1]?h.R[0]/h.R[1]:0,g=h.G[1]?h.G[0]/h.G[1]:0;if(r&&r>=g)q.pts.R++;if(g&&g>=r)q.pts.G++;pushS();PARTY.play('win');show()}
-function endQuiz(){const q=S.quiz,{R,G:g}=q.pts;q.phase='end';if(R>g)S.score.R+=3;else if(g>R)S.score.G+=3;else{S.score.R++;S.score.G++}pushS();PARTY.play('win');show()}
+function open(key){const[type,goal]=key.split(':'),t={id:rid(),type,status:'open',v:1,n:Date.now(),seats:{R:null,G:null},st:G[type].init(crypto.getRandomValues(new Uint8Array(1))[0]%2?'R':'G',+goal)};T[t.id]=t;focus=t.id;sel=null;pushT(t);show()}
 
 /* ---------- drawing ---------- */
 const chip=(t,n)=>`<span class="chip ${t}">${esc(n)}</span>`;
@@ -86,23 +90,17 @@ function master(){
   const list=Object.values(T).sort((a,b)=>b.n-a.n);
   const row=t=>`<article class="gc live"><h2>${G[t.type].name}</h2>${G[t.type].svg(t.st,{})}<div class="vs">${['R','G'].map(k=>chip(k,t.seats[k]?.name||'Open seat')).join('')}</div><b>${esc(status(t))}</b><button data-open="${t.id}">${t.status==='done'?'See result':'Show on big screen'}</button></article>`;
   setHTML($('tables'),list.filter(t=>t.status!=='done').map(row).join('')
-   +Object.entries(G).map(([k,g])=>`<article class="gc"><h2>${g.name}</h2><p>${g.rule}</p><button data-new="${k}">Start ${g.name.toLowerCase()}</button></article>`).join('')
-   +`<article class="gc"><h2>Naija quiz</h2><p>10 questions. Everyone answers on their phone and the team with the better score takes the point.</p><button data-new="quiz">${S.quiz&&S.quiz.phase!=='end'?'Continue the quiz':'Start the quiz'}</button></article>`+list.filter(t=>t.status==='done').map(row).join(''));
-  const t=T[focus],on=focus==='quiz'&&S.quiz||t;if(!on)focus=null;$('focus').hidden=!on;document.querySelector('.lobby').hidden=!!on;document.querySelector('.lobby').style.display=on?'none':'';
-  if(on)setHTML($('focus'),t?table(t):quiz());
+   +Object.entries(G).map(([k,g])=>`<article class="gc"><h2>${g.name}</h2><p>${g.rule}</p>${k==='ludo'?'<div class="row"><button data-new="ludo:4">Quick: 4 pieces home</button><button data-new="ludo:8">Full: all 8 home</button></div>':`<button data-new="${k}">Start ${g.name.toLowerCase()}</button>`}</article>`).join('')
+   +list.filter(t=>t.status==='done').map(row).join(''));
+  const t=T[focus],on=t;if(!on)focus=null;$('focus').hidden=!on;document.querySelector('.lobby').hidden=!!on;document.querySelector('.lobby').style.display=on?'none':'';
+  if(on)setHTML($('focus'),table(t));
   const d=S.deb;$('dh').textContent=d.topic?'The motion':'Round 2';$('dt').textContent=d.topic||'Draw a topic to start the debate';
   setHTML($('ds'),d.topic?chip(d.yes,TEAM[d.yes]+' argues for')+chip(other(d.yes),TEAM[other(d.yes)]+' argues against'):'');$('dswap').disabled=!d.topic;
 }
 function table(t){const g=G[t.type],turn=g.turn(t.st),live=host&&t.status==='play'&&t.seats[turn]?.local,o={live,sel:live?(g.force?.(t.st)??sel):null,me:t.seats.R?.local&&!t.seats.G?.local?'R':t.seats.G?.local&&!t.seats.R?.local?'G':null};
   const seat=k=>`<div class="seat ${k} ${t.status==='play'&&turn===k?'on':''}"><span>${esc(t.seats[k]?.name||TEAM[k]+' seat is open')}</span>${t.status==='done'?'':t.seats[k]?`<button data-free="${k}">Free seat</button>`:`<button data-local="${k}">Play here</button>`}</div>`;
   return`<div class="stage" style="--ar:${t.type==='ayo'?2.6:t.type==='four'?1.15:t.type==='ludo'?.86:1}">${g.svg(t.st,o)}</div><div class="panel"><h2>${g.name}</h2>${seat('R')}${seat('G')}<p class="say">${esc(status(t))}${t.status==='play'&&g.note(t.st)?'. '+esc(g.note(t.st)):''}</p><p>${g.rule}</p>
-  ${t.status==='done'?`<button data-again="${t.type}">Play again</button><button data-del="1">Clear this match</button>`:`<div class="row"><button class="wr" data-end="R">Red wins</button><button data-end="D">Draw</button><button class="wg" data-end="G">Green wins</button></div><p>Use these only to end a match early.</p><button data-del="1">Cancel match</button>`}<button data-back="1">Back to all games</button></div>`}
-function quiz(){const q=S.quiz,[t,op,ok]=QUIZ[q.qs[q.i]],n=Object.keys(ans).length;
-  if(q.phase==='end')return`<div class="quiz"><div class="big">${q.pts.R===q.pts.G?'The quiz is a draw':(q.pts.R>q.pts.G?'Red':'Green')+' wins the quiz'}</div><div class="sides">${chip('R','Red '+q.pts.R)}${chip('G','Green '+q.pts.G)}</div><div class="row"><button class="pri" data-q="new">New quiz</button><button data-back="1">Back to all games</button></div></div>`;
-  const h=q.hit;return`<div class="quiz"><p>Question ${q.i+1} of ${q.qs.length}</p><div class="big">${esc(t)}</div><div class="opts">${op.map((x,i)=>`<div class="opt ${q.phase==='show'?i===ok?'ok':'no':''}">${'ABCD'[i]}. ${esc(x)}</div>`).join('')}</div>
-  <p>${q.phase==='ask'?`${left} seconds left, ${n} answer${n===1?'':'s'} in`:`Red ${h.R[0]} of ${h.R[1]} right, Green ${h.G[0]} of ${h.G[1]} right`}</p><div class="sides">${chip('R','Red '+q.pts.R)}${chip('G','Green '+q.pts.G)}</div>
-  <div class="row">${q.phase==='ask'?'<button class="pri" data-q="show">Show the answer</button>':`<button class="wr" data-q="R">Point to Red</button><button class="wg" data-q="G">Point to Green</button><button class="pri" data-q="next">${q.i+1<q.qs.length?'Next question':'Finish the quiz'}</button>`}<button data-back="1">Back to all games</button></div></div>`}
-
+  ${t.status==='done'?`<button data-again="${t.type}${t.st.goal?':'+t.st.goal:''}">Play again</button><button data-del="1">Clear this match</button>`:`<div class="row"><button class="wr" data-end="R">Red wins</button><button data-end="D">Draw</button><button class="wg" data-end="G">Green wins</button></div><p>Use these only to end a match early.</p><button data-del="1">Cancel match</button>`}<button data-back="1">Back to all games</button></div>`}
 /* ---------- master: clicks ---------- */
 function tap(t,team,c,go){const g=G[t.type],ms=g.moves(t.st),from=g.force?.(t.st)??sel;
   if(ms.includes(c)){sel=null;go(c)}else if(from!=null&&ms.includes(from+'-'+c)){sel=null;go(from+'-'+c)}else{sel=ms.some(m=>m.startsWith(c+'-'))?c:null;show()}}
@@ -113,11 +111,9 @@ $('games').addEventListener('click',e=>{const b=e.target.closest('button,[data-c
   const t=T[focus];
   if(d.pt){S.score[d.pt[0]]=Math.max(0,S.score[d.pt[0]]+ +d.pt.slice(1));pushS()}
   else if(b.id==='zero'){if(!d.a){d.a=1;b.textContent='Click again to clear everything';setTimeout(()=>{delete d.a;b.textContent='Reset games'},4000);return}
-    delete d.a;b.textContent='Reset games';stopQuiz();halt();tl=len;clock();Object.keys(T).forEach(i=>push('t-'+i,null));T={};focus=null;S={...blank(),host:mine};pushS()}
+    delete d.a;b.textContent='Reset games';halt();tl=len;clock();Object.keys(T).forEach(i=>push('t-'+i,null));T={};focus=null;S={...blank(),host:mine};pushS()}
   else if(d.round){S.round=+d.round;pushS()}
-  else if(d.new==='quiz'){if(S.quiz&&S.quiz.phase!=='end'){focus='quiz';if(S.quiz.phase==='ask'&&!left)return ask(S.quiz.i)}else return newQuiz()}
   else if(d.new||d.again)return open(d.new||d.again);
-  else if(d.q){const q=S.quiz;if(d.q==='show')reveal();else if(d.q==='new')newQuiz();else if(d.q==='next')q.i+1<q.qs.length?ask(q.i+1):endQuiz();else{q.pts[d.q]++;pushS()}}
   else if(d.win){S.score[d.win]+=3;pushS();PARTY.play('win')}
   else if(t){if(d.local){t.seats[d.local]={local:1,name:TEAM[d.local]+' team'};begin(t)}
     else if(d.free){t.seats[d.free]=null;t.v++;pushT(t)}
@@ -140,34 +136,33 @@ clock();
 
 /* ---------- phone ---------- */
 const sess=(v)=>{try{if(v)sessionStorage.setItem(ME,JSON.stringify(v));else return JSON.parse(sessionStorage.getItem(ME))}catch{return null}};
-let me=sess()||load(ME),sent=null,closed=new Set,picked=null;
+let me=sess()||load(ME),sent=null,closed=new Set;
 if(!me?.pid)me={pid:rid(),name:'',team:''};
 const hold=()=>navigator.locks?.request('rage-'+me.pid,{ifAvailable:!sess()},l=>{if(l){sess(me);return new Promise(()=>{})}me={pid:rid(),name:'',team:''};sess(me);hold();show()}).catch(()=>{});
 if(view()==='join')hold();
-function hello(a){if(room&&me.team&&view()==='join')room.presence({pid:me.pid,name:me.name,team:me.team,...(a?{a}:{})}).catch(()=>{sent=null;$('jm').textContent='That did not send. Try again.';show()})}
+function hello(a){if(room&&me.team&&view()==='join')room.presence({pid:me.pid,name:me.name,team:me.team,ep:me.ep||'',...(a?{a}:{})}).catch(()=>{sent=null;$('jm').textContent='That did not send. Try again.';show()})}
 const send=a=>{hello({n:Date.now(),...a})};
-$('jf').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;e.preventDefault();const n=$('jn').value.trim();if(!n){$('jm').textContent='Type your name first.';$('jn').focus();return}me={...me,name:n,team:b.value};keep(ME,me);sess(me);hello();awake();show()});
+$('jf').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;e.preventDefault();const n=$('jn').value.trim();if(!n){$('jm').textContent='Type your name first.';$('jn').focus();return}me={...me,name:n,team:b.value,ep:S.ep};keep(ME,me);sess(me);hello();awake();show()});
 $('jf').onsubmit=e=>e.preventDefault();
 function player(){
   if(!$('jn').value&&me.name&&document.activeElement!==$('jn'))$('jn').value=me.name;
   $('jf').hidden=!!me.team;$('pl').hidden=!me.team;if(!me.team)return;
-  const my=Object.values(T).sort((a,b)=>b.n-a.n).find(t=>t.seats[me.team]?.pid===me.pid&&!closed.has(t.id)),q=S.quiz;let h=`<div class="me ${me.team}"><span>${esc(me.name)}, ${TEAM[me.team]} team</span><button data-k="team">Change</button></div>`;
+  const my=Object.values(T).sort((a,b)=>b.n-a.n).find(t=>t.seats[me.team]?.pid===me.pid&&!closed.has(t.id));let h=`<div class="me ${me.team}"><span>${esc(me.name)}, ${TEAM[me.team]} team</span><button data-k="team">Change</button></div>`;
   if(!db||!room)h+=`<div class="it"><h2>${ready?'Not connected':'Connecting…'}</h2>${ready?'<p>Check your internet, then scan the code on the big screen again.</p>':''}</div>`;
   else if(I.open)h+=soloCard();
   else{if(S.round===2&&I.where==='games')h+=`<div class="it"><h2>${S.deb.topic?esc(S.deb.topic):'Debate time'}</h2><p>${S.deb.topic?`Your team argues <b>${S.deb.yes===me.team?'for':'against'}</b> this.`:'Look at the big screen for the topic.'}</p></div>`;
-   if(q&&q.phase!=='end'&&S.round===1){const k=q.id+q.i,[x,op,ok]=QUIZ[q.qs[q.i]];h+=`<div class="it"><h2>${esc(x)}</h2>${q.phase==='show'?`<p>${picked?.k===k?picked.m===ok?'You got it!':'Not this time.':'No answer sent.'} The answer is ${esc(op[ok])}.</p>`:''}</div>`+(q.phase==='ask'?op.map((o,i)=>`<button class="opt" data-ans="${i}" aria-pressed="${picked?.k===k&&picked.m===i}">${'ABCD'[i]}. ${esc(o)}</button>`).join(''):'')}
    if(my){const g=G[my.type],turn=g.turn(my.st),live=my.status==='play'&&turn===me.team&&sent!==my.id+my.v;
     h+=`<div class="it"><h2>${g.name}</h2><p class="say">${my.status==='done'?esc(status(my)):my.status==='open'?'Waiting for the other team':sent===my.id+my.v?'Sending your move…':turn===me.team?'Your turn':'Waiting for '+esc(my.seats[turn]?.name||TEAM[turn])}${my.status==='play'&&g.note(my.st)?'. '+esc(g.note(my.st)):''}</p>${g.svg(my.st,{live,sel:live?(g.force?.(my.st)??sel):null,me:me.team})}<p>${g.rule}</p><button data-k="${my.status==='done'?'close':'up'}" data-t="${my.id}">${my.status==='done'?'Back to games':'Leave this seat'}</button></div>`}
    else{const l=Object.values(T).filter(t=>t.status!=='done').sort((a,b)=>b.n-a.n);
-    h+=l.map(t=>`<div class="it"><h2>${G[t.type].name}</h2><div class="vs">${['R','G'].map(k=>chip(k,t.seats[k]?.name||'Open seat')).join('')}</div>${t.seats[me.team]?'<p>Your team’s seat is taken.</p>':`<button class="w${me.team.toLowerCase()}" data-k="sit" data-t="${t.id}">Play for ${TEAM[me.team]}</button>`}</div>`).join('')||(!(S.round===2&&I.where==='games')&&!(q&&q.phase!=='end')?'<div class="it"><h2>You’re in!</h2><p>Games show up here when the host starts one.</p></div>':'')}}
+    h+=l.map(t=>`<div class="it"><h2>${G[t.type].name}</h2><div class="vs">${['R','G'].map(k=>chip(k,t.seats[k]?.name||'Open seat')).join('')}</div>${t.seats[me.team]?'<p>Your team’s seat is taken.</p>':`<button class="w${me.team.toLowerCase()}" data-k="sit" data-t="${t.id}">Play for ${TEAM[me.team]}</button>`}</div>`).join('')||(!(S.round===2&&I.where==='games')?'<div class="it"><h2>You’re in!</h2><p>Games show up here when the host starts one.</p></div>':'')}}
   setHTML($('pl'),h);phoneClock()}
 $('pl').addEventListener('click',e=>{const b=e.target.closest('button,[data-c]');if(!b)return;const d=b.dataset;
   if(d.k==='team'){me.team='';keep(ME,me);sess(me)}
   else if(d.k==='close')closed.add(d.t);
   else if(d.fa!=null)answerF(+d.fa);
+  else if(d.wk)tapW(d.wk,d.wv);
   else if(d.rate){myRate={c:I.cur?.k,m:+d.rate};send({k:'rate',c:myRate.c,m:myRate.m})}
   else if(d.k==='sit'||d.k==='up'){sel=null;send({k:d.k,t:d.t})}
-  else if(d.ans!=null){const q=S.quiz;picked={k:q.id+q.i,m:+d.ans};send({k:'ans',q:picked.k,m:picked.m})}
   else if(d.c!=null){const t=Object.values(T).sort((a,b)=>b.n-a.n).find(t=>t.seats[me.team]?.pid===me.pid&&!closed.has(t.id));
     if(t&&t.status==='play'&&G[t.type].turn(t.st)===me.team&&sent!==t.id+t.v)tap(t,me.team,d.c,m=>{const k=sent=t.id+t.v;send({k:'mv',t:t.id,v:t.v,m});setTimeout(()=>{if(sent===k){sent=null;show()}},6000);show()})}
   show()});
@@ -204,8 +199,8 @@ const tick=()=>{if(I.cur?.phase!=='run')return;const l=togo();
   else if(view()==='join')phoneClock();else if(view()==='solo')dial()};setInterval(tick,200);document.addEventListener('beat',tick);
 function dial(){const c=I.cur,l=togo();$('it').textContent=c?.phase==='saved'?'Rated':mmss(l);$('iu').textContent=c?.phase==='pause'?'paused':'';
   $('arc').style.opacity=l>0?1:0;$('arc').style.strokeDashoffset=100-l/(c?.len||I.mins*60000)*100;$('arc').classList.toggle('hot',!!c&&l<=10000)}
-function solo(){const fl=I.tab==='flash';document.querySelectorAll('#stabs button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.tab===I.tab);b.disabled=b.dataset.tab!==I.tab&&(!!I.cur||!['off','end','review'].includes(F.phase))});
-  document.querySelector('.count').style.display=document.querySelector('.tally').style.display=fl?'none':'';$('flash').hidden=!fl;if(fl)return flash();
+function solo(){const fl=I.tab==='flash',wh=I.tab==='whot',idle=!I.cur&&['off','end','review'].includes(F.phase)&&W.phase!=='play';document.querySelectorAll('#stabs button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.tab===I.tab);b.disabled=b.dataset.tab!==I.tab&&!idle});
+  document.querySelector('.count').style.display=document.querySelector('.tally').style.display=fl||wh?'none':'';$('flash').hidden=!fl;$('whot').hidden=!wh;if(fl)return flash();if(wh)return whot();
   const c=I.cur,p=who(),ph=c?.phase,next=nextUp(),need=raters().length,b=(k,t,cl='')=>`<button data-i="${k}" class="${cl}">${t}</button>`,fin=I.players.filter(x=>x.done).length,every=fin>0&&fin===I.players.length;
   $('iw').textContent=p?(ph==='ready'?`${p.name} is up`:ph==='rate'?`Rate ${p.name}`:ph==='saved'?`Thank you, ${p.name}!`:`${p.name} is on`):ph==='over'?'Time is up!':every&&!I.board?'Everyone has performed!':'Set the counter';
   $('is').textContent=!c?(every?(I.board?'Reset to start a new round.':'The scores are ready to reveal.'):'Start a plain countdown, or press Assign beside a name.'):ph==='rate'?`${c.n} of ${Math.max(need,c.n)} ratings in${everyPhone()&&phoneless()?'. Add ratings for people without phones, then save.':''}`:ph==='saved'?(next?`Ratings saved. ${next.name} is next.`:'Ratings saved. That was the last performer!'):p?.pid?`The timer also shows on ${p.name}’s phone.`:'';
@@ -221,6 +216,7 @@ $('solo').addEventListener('click',e=>{const b=e.target.closest('button');if(!b|
   if(b.id==='itake')return claim();if(!host){netMsg=ready?'Another window is running the games':'Still connecting, one moment';return show()}
   if(d.tab){I.tab=d.tab;pushI()}
   else if(d.f)return clickF(d);
+  else if(d.w)return clickW(d);
   else if(d.m){I.mins=+d.m;if(I.cur)I.cur.len=I.cur.left=I.mins*60000;pushI()}
   else if(d.who){setCur(d.who)}
   else if(d.rm){const x=I.players.find(p=>p.id===d.rm);I.players=I.players.filter(p=>p!==x);delete R[d.rm];if(x?.pid)I.gone.push(x.pid);pushI()}
@@ -251,7 +247,7 @@ async function stageBoard(a,say,after){if(!a.length)return;lastBoard=[a,say,afte
     setTimeout(()=>{if(ok()&&L.open)PARTY.confetti(L)},1800)}
   after();show()}
 $('lagain').onclick=()=>stageBoard(...lastBoard);$('lclose').onclick=()=>$('lead').close();$('lead').addEventListener('close',()=>{lt++;document.querySelectorAll('#lead .cf').forEach(x=>x.remove());show()});
-function soloCard(){if(I.tab==='flash')return flashCard();const c=I.cur,p=who(),mineTurn=p&&p.pid===me.pid,ph=c?.phase,box=(t,b='')=>`<div class="it"><h2>${t}</h2>${b}</div>`,clk='<p class="pc big"></p>';
+function soloCard(){if(I.tab==='flash')return flashCard();if(I.tab==='whot')return whotCard();const c=I.cur,p=who(),mineTurn=p&&p.pid===me.pid,ph=c?.phase,box=(t,b='')=>`<div class="it"><h2>${t}</h2>${b}</div>`,clk='<p class="pc big"></p>';
   if(I.board){const f=I.final||[],r=f.find(x=>I.players.find(q=>q.id===x[0])?.pid===me.pid);return box(r?`You finished ${nth(r[1])} of ${f.length}`:'The leaderboard is up!',r?`<p>Your score is ${one(r[2])} out of 10.</p>`:'<p>Look at the big screen.</p>')}
   if(!p&&I.players.length&&I.players.every(x=>x.done))return box('Everyone has performed!','<p>Watch the big screen for the leaderboard.</p>');
   if(!p)return box('You’re in!','<p>Watch the big screen. Your phone will tell you when it is your turn, or time to rate someone.</p>');
@@ -281,7 +277,7 @@ function askQ(i){if(!H.set?.length){F={...blankF(),want:F.want,len:F.len};return
   later(ms,()=>{F.phase='ask';pushF();later(F.len*1000,()=>{F.phase='wait';pushF();show();later(1500,showF)});show()})}
 function hitF(w,team,a){if(!['ask','wait'].includes(F.phase)||a.c!==F.t||!(a.m>=0&&a.m<4))return;const A=H.ans[F.i];if(A[w.pid])return;
   const len=F.len*1000,seen=F.phase==='ask'?len-(fEnd-Date.now()):len,ms=Math.max(0,Math.min(len,Math.max(+a.ms||0,seen-1500)));
-  H.who[w.pid]={name:w.name,team};A[w.pid]={m:+a.m,ms,pts:+a.m===0?fpts(ms,len):0};F.count=Object.keys(A).length;keep(KEY,{S,T,I,V,R,F,H});
+  H.who[w.pid]={name:w.name,team};A[w.pid]={m:+a.m,ms,pts:+a.m===0?fpts(ms,len):0};F.count=Object.keys(A).length;keep(KEY,{S,T,I,V,R,F,H,W});
   if(others().every(x=>A[x]))later(350,showF);show()}
 function showF(){const A=H.ans[F.i],cnt=[0,0,0,0],got={};for(const[k,x]of Object.entries(A)){cnt[x.m]++;got[k]=x.pts}
   const best=Object.entries(A).filter(x=>x[1].pts).sort((x,y)=>x[1].ms-y[1].ms)[0];
@@ -335,6 +331,53 @@ function flashCard(){const box=(t,b='')=>`<div class="it"><h2>${t}</h2>${b}</div
   const over=fs.t!==F.t||F.phase==='wait'||performance.now()-fs.at>F.len*1000;
   return top+(fs.t===F.t&&fs.m!==null?box('Answer locked in',`<p>${esc(q[2+fs.m])}, in ${(fs.ms/1000).toFixed(1)} seconds</p>`):over?box('Time’s up!'):`<div class="ftime"><i style="animation-duration:${F.len}s"></i></div><div class="fo">${F.ord.map((o,i)=>`<button class="fb c${i}" data-fa="${o}"><b>${LET[i]}</b><span>${esc(q[2+o])}</span></button>`).join('')}</div>`)}
 
+/* ---------- whot: hands on phones, the call card and the market on the big screen ---------- */
+const wOut=new Set;let wSent=null,wCall=null,wN=5;
+const onWhot=()=>{const m=new Map;for(const p of peers){const q=p.presence||{};if(typeof q.pid==='string'&&TEAM[q.team])m.set(q.pid.slice(0,20),{id:q.pid.slice(0,20),name:String(q.name||'Player').slice(0,24),team:q.team})}return[...m.values()]};
+const wTurn=()=>W.phase==='play'?W.pl[W.t]:null;
+function noise(){if(W.phase==='end')PARTY.play('win');else if(W.big)PARTY.play('riff');else PARTY.play('tick')}
+function hitW(pid,a){if(W.phase!=='play'||a.v!==W.v)return;if(a.m==='mk'?WHOT.draw(W,pid):WHOT.play(W,pid,String(a.m),a.s)){noise();pushW();show()}}
+function clickW(d){const k=d.w;
+  if(k==='n')wN=+d.v;else if(k==='out')wOut.has(d.v)?wOut.delete(d.v):wOut.add(d.v);
+  else if(k==='deal'||k==='again'){const pl=onWhot().filter(p=>!wOut.has(p.id)).slice(0,12);if(pl.length<2){if(k==='again'){W=blankW();pushW()}return show()}W=WHOT.deal(pl,wN);PARTY.play('riff');pushW()}
+  else if(k==='pick'){const p=wTurn();if(p&&WHOT.draw(W,p.id)){noise();pushW()}}
+  else if(k==='kick'){if(WHOT.leave(W,d.v)){noise();pushW()}}
+  else if(k==='stop'){W=blankW();pushW()}
+  else if(k==='board'){const a=WHOT.rank(W),mx=Math.max(1,...a.map(p=>p.pts));return stageBoard(a.map(p=>({...p,w:100-p.pts/mx*88,txt:p.left?p.pts+' pts':'0'})),()=>'an empty hand',()=>{if(host&&W.phase!=='off'){W.phase='board';W.final=a.map(p=>[p.id,p.rank,p.left,p.pts]);pushW()}})}
+  show()}
+const need=(k,z)=>`<span class="need">${WHOT.shape(k,z)} ${WHOT.NAME[k]}</span>`;
+function whot(){const E=$('whot'),b=(w,t,c='',v='',x='')=>`<button data-w="${w}" data-v="${esc(v)}" class="${c}" ${x}>${t}</button>`;
+  if(W.phase==='off'){const on=onWhot(),n=on.filter(p=>!wOut.has(p.id)).length;
+    setHTML(E,`<div class="fset"><h2 class="big">Whot</h2><p>Everyone holds their cards on their phone. Match the shape or the number of the middle card, or go to market. First to finish wins.</p>
+      <p><b>Cards each</b></p><div class="row">${[4,5,6,7].map(x=>b('n',x,'',x,`aria-pressed="${x===wN}"`)).join('')}</div>
+      <p><b>Who is playing?</b> Tap a name to leave them out. Up to 12 can play.</p><div class="row">${on.map(p=>b('out',esc(p.name),wOut.has(p.id)?'':p.team==='R'?'wr':'wg',p.id,`aria-pressed="${!wOut.has(p.id)}"`)).join('')||'<span>Waiting for phones to join</span>'}</div>
+      ${b('deal','Deal the cards','pri','',n>1&&host?'':'disabled')}<p>${n<2?'You need at least two players.':n>12?'Only the first 12 will be dealt in.':n+' players ready'}</p>
+      <ul class="rules"><li><b>1</b> Hold on: play again</li><li><b>2</b> Pick two, or defend with a 2</li><li><b>5</b> Pick three, or defend with a 5</li><li><b>8</b> Suspension: next player misses a turn</li><li><b>14</b> General market: everyone else picks one, then play again</li><li><b>20</b> Whot: call the shape you need</li></ul></div><div class="joinbox" id="wjoin"></div>`);
+    const j=$('wjoin'),im=document.querySelector('.joinbox img');if(j&&!j.firstChild){j.innerHTML='<div><h2>Join on your phone</h2><p>Scan the code, type your name and choose your team.</p></div>';if(im)j.prepend(im.cloneNode())}return}
+  const over=W.phase!=='play',t=wTurn(),win=W.pl.find(p=>p.id===W.win),mk=W.deck?W.deck.length:W.market,here=phones();
+  setHTML(E,`<div class="wt"><div class="wseats">${W.pl.map((p,i)=>`<div class="ws ${p.team} ${!over&&i===W.t?'on':''}"><b>${esc(p.name)}</b><span class="wb">${WHOT.back}<i>${p.h.length}</i></span>${p.h.length===1&&!over?'<em>Last card!</em>':!here.has(p.id)&&!over?'<em>Phone away</em>':''}${over?'':b('kick','×','',p.id,`aria-label="Take ${esc(p.name)} out of the game"`)}</div>`).join('')}</div>
+    <div class="wmid"><figure><div class="wstack">${WHOT.back}${WHOT.back}${WHOT.back}</div><figcaption>General market<br><b>${mk} cards</b></figcaption></figure>
+      <figure><div class="wtop" data-v="${W.v}">${WHOT.face(WHOT.top(W))}</div><figcaption>${W.need?`Play ${need(W.need,30)}`:'Middle card'}</figcaption></figure></div>
+    <div class="wsay"><div class="big">${over?`Check up! ${esc(win?.name||'')} wins`:W.big||`${esc(t.name)}’s turn`}</div><p>${esc(W.log)}${!over&&W.big?`. ${esc(t.name)} to play.`:''}</p></div>
+    <div class="row">${over?b('board','Reveal the leaderboard','pri')+b('again','Deal again')+b('stop','Change players'):b('pick',W.pick?`Pick ${W.pick} for ${esc(t.name)}`:`Go to market for ${esc(t.name)}`)+b('stop','End this game')}</div></div>`)}
+/* phone side */
+const gotW=()=>{if(wSent!==null&&wSent!==W.v)wSent=null;if(wCall&&wTurn()?.id!==me.pid)wCall=null};
+function tapW(k,v){const t=wTurn();if(!t||t.id!==me.pid||wSent===W.v)return;const go=a=>{const x=wSent=W.v;wCall=null;send({k:'wh',v:x,...a});setTimeout(()=>{if(wSent===x&&W.v===x){send({k:'wh',v:x,...a});setTimeout(()=>{if(wSent===x){wSent=null;show()}},4000)}},2500)};
+  if(k==='mk')go({m:'mk'});else if(k==='no')wCall=null;else if(k==='call')go({m:'w20',s:v});else if(k==='card'&&WHOT.legal(W,v)){if(v==='w20')wCall=true;else go({m:v})}}
+function whotCard(){const box=(t,b='')=>`<div class="it"><h2>${t}</h2>${b}</div>`;
+  if(W.phase==='off')return box('Whot','<p>The host is getting ready to deal. Your cards will show here.</p>');
+  const m=W.pl.find(p=>p.id===me.pid),t=wTurn(),nm=W.pl.find(p=>p.id===W.win)?.name;
+  if(W.phase==='board'){const r=(W.final||[]).find(x=>x[0]===me.pid);return box(r?r[1]===1?'You won!':`You finished ${nth(r[1])} of ${W.final.length}`:'The leaderboard is up!',r&&r[2]?`<p>${r[2]} cards left, worth ${r[3]} points.</p>`:'<p>Look at the big screen.</p>')}
+  if(W.phase==='end')return box(W.win===me.pid?'Check up! You win!':`${esc(nm)} has won`,'<p>Watch the big screen for the leaderboard.</p>');
+  const top=`<div class="wnow">${WHOT.face(WHOT.top(W))}<div><b>${esc(W.big||'Middle card')}</b>${W.need?`<p>Play ${need(W.need,24)}</p>`:''}<p>${esc(W.log)}</p></div></div>`;
+  if(!m)return box('A game is on',`${top}<p>You’ll be dealt in next time.</p>`);
+  const mineT=t.id===me.pid,wait=wSent===W.v,live=mineT&&!wait,o=c=>'ctxsrw'.indexOf(c[0])*50+ +c.slice(1),hand=[...m.h].sort((a,b)=>o(a)-o(b)),can=hand.some(c=>WHOT.legal(W,c));
+  return`<div class="it ${live?'go':''}"><h2>${wait?'Sending…':mineT?W.pick?`Pick ${W.pick}, or defend with a ${W.pk}`:'Your turn!':`${esc(t.name)}’s turn`}</h2>${top}</div>`
+   +(wCall&&live?`<div class="it"><h2>Which shape do you need?</h2><div class="wcall">${['c','t','x','s','r'].map(k=>`<button data-wk="call" data-wv="${k}">${WHOT.shape(k,38)}<span>${WHOT.NAME[k]}</span></button>`).join('')}</div><button data-wk="no">Go back</button></div>`
+    :`<div class="whand">${hand.map(c=>`<button data-wk="card" data-wv="${c}" ${live&&WHOT.legal(W,c)?'':'disabled'} class="${live&&!WHOT.legal(W,c)?'dim':''}">${WHOT.face(c)}</button>`).join('')}</div>${live?`<button class="${can?'':'pri'}" data-wk="mk">${W.pick?`Pick ${W.pick}`:'Go to market'}</button>`:''}`)
+   +`<p class="wn">${hand.length===1?'Last card!':`You have ${hand.length} cards`}</p>`}
+
+document.addEventListener('wipe',wipe);
 document.addEventListener('view',e=>{if(stage()){if(ready)claim();}if(host&&e.detail!=='join'){whereNow(e.detail);pushI()}if(e.detail==='join')hello();show()});
 document.addEventListener('net',e=>{netMsg=e.detail?'Phones can join':'Connection lost. Reconnecting…';show()});
 connect();

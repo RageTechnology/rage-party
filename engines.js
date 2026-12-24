@@ -8,7 +8,7 @@ const copy=s=>JSON.parse(JSON.stringify(s));
 const die=()=>{const a=new Uint8Array(1);do crypto.getRandomValues(a);while(a[0]>=252);return a[0]%6+1};
 const wrap=(w,h,b)=>`<svg class="bd" viewBox="0 0 ${w} ${h}" style="aspect-ratio:${w}/${h}">${b}</svg>`;
 // Green discs carry an inner ring so the teams differ by shape as well as colour.
-const disc=(x,y,r,t,extra='')=>`<g pointer-events="none"><circle cx="${x}" cy="${y+r*.1}" r="${r}" fill="#0a0f1c" opacity=".5"/><circle cx="${x}" cy="${y}" r="${r}" fill="${COL[t]}" stroke="#fff" stroke-width="${r*.12}"/>${t==='G'?`<circle cx="${x}" cy="${y}" r="${r*.55}" fill="none" stroke="#fff" stroke-width="${r*.13}"/>`:''}${extra}</g>`;
+const disc=(x,y,r,t,extra='',col)=>`<g pointer-events="none"><circle cx="${x}" cy="${y+r*.1}" r="${r}" fill="#0a0f1c" opacity=".5"/><circle cx="${x}" cy="${y}" r="${r}" fill="${col||COL[t]}" stroke="#fff" stroke-width="${r*.12}"/>${t==='G'?`<circle cx="${x}" cy="${y}" r="${r*.55}" fill="none" stroke="#fff" stroke-width="${r*.13}"/>`:''}${extra}</g>`;
 const targets=(ms,sel)=>new Set(ms.filter(m=>m.startsWith(sel+'-')).map(m=>m.split('-')[1]));
 
 /* ---------- chess: rules by chess.js ---------- */
@@ -65,39 +65,46 @@ const draughts={name:'Draughts',rule:'10 by 10 board. You must capture when you 
   return wrap(10,10,h)}};
 const hopsAny=s=>s.b.some((p,i)=>p&&up(p)===s.t&&hops(s.b,i).length);
 
-/* ---------- ludo: two teams, one die ---------- */
+/* ---------- ludo: all four houses, two per team, two dice ---------- */
 const run=(r,c,dr,dc,n)=>Array.from({length:n},(_,i)=>[r+dr*i,c+dc*i]);
 const TR=[...run(6,1,0,1,5),...run(5,6,-1,0,6),[0,7],...run(0,8,1,0,6),...run(6,9,0,1,6),[7,14],...run(8,14,0,-1,6),...run(9,8,1,0,6),[14,7],...run(14,6,-1,0,6),...run(8,5,0,-1,6),[7,0],[6,0]];
-const SAFE=[0,8,13,21,26,34,39,47],OFF={R:0,G:26},abs=(t,p)=>(p+OFF[t])%52,YARD={R:[[2,2],[2,4],[4,2],[4,4]],G:[[11,11],[11,13],[13,11],[13,13]]};
-const where=(t,p,i)=>p<0?YARD[t][i].map(v=>v-.5):p<=50?TR[abs(t,p)]:t==='R'?[7,p-50]:[7,64-p];
-const PIP={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
-const ludo={name:'Ludo',rule:'Roll a 6 to bring a piece out, and a 6 rolls again. Land on a rival to send it home. First team with 2 pieces home wins.',
- init:f=>({t:f,d:null,show:6,R:[-1,-1,-1,-1],G:[-1,-1,-1,-1],msg:''}),turn:s=>s.t,
- can:(s,d)=>[0,1,2,3].filter(i=>{const p=s[s.t][i];return p<0?d===6:p<56&&p+d<=56}).map(String),
- moves(s){return s.d===null?['roll']:this.can(s,s.d)},
- apply(s0,m,roll){const s=copy(s0),t=s.t;
-  if(m==='roll'){s.d=s.show=roll||die();s.msg=`${TEAM[t]} rolled ${s.d}`;if(!this.can(s,s.d).length){s.msg+=', no move';s.d=null;s.t=other(t)}return s}
-  const i=+m,d=s.d,o=other(t);s[t][i]=s[t][i]<0?0:s[t][i]+d;const p=s[t][i];s.msg='';
+// Pieces 0-3 belong to a team's first house and 4-7 to its second, on the opposite corner.
+const HS={R:[0,26],G:[13,39]},HC={0:COL.R,26:'#f2b92c',13:COL.G,39:'#1c5fa8'},YD={0:[1,1],13:[1,10],26:[10,10],39:[10,1]};
+const SAFE=[0,8,13,21,26,34,39,47],hs=(t,i)=>HS[t][i>>2],abs=(t,p,i)=>(p+hs(t,i))%52;
+const where=(t,p,i)=>{const h=hs(t,i),k=p-50;if(p<0){const[r,c]=YD[h],j=i%4;return[r+.5+(j>>1)*2,c+.5+(j%2)*2]}return p<=50?TR[abs(t,p,i)]:h===0?[7,k]:h===13?[k,7]:h===26?[7,14-k]:[14-k,7]};
+const PIP={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]},ALL=[0,1,2,3,4,5,6,7];
+const ludo={name:'Ludo',rule:'Red team plays the red and yellow houses, Green team plays green and blue. Roll two dice and use each one. A 6 brings a piece out, double six rolls again, and landing on a rival sends it home.',
+ init:(f,goal)=>({t:f,d:null,show:[6,6],dbl:false,goal:goal||4,R:Array(8).fill(-1),G:Array(8).fill(-1),msg:''}),turn:s=>s.t,
+ can:(s,d)=>ALL.filter(i=>{const p=s[s.t][i];return p<0?d===6:p<56&&p+d<=56}),
+ use(s){return s.d?[...new Set(s.d)].filter(v=>this.can(s,v).length):[]},
+ moves(s){return s.d===null?['roll']:this.use(s).flatMap(v=>this.can(s,v).map(i=>`d${v}-${i}`))},
+ // with only one usable die there is nothing to choose
+ force(s){const u=this.use(s);return u.length===1?'d'+u[0]:null},
+ settle(s){if(this.use(s).length)return s;const left=s.d.length;s.d=null;if(left)s.msg+=left===2?', no move':`. No move for the ${left===1?'other die':'dice'}`;if(s.dbl)s.msg+='. Double six, roll again!';else s.t=other(s.t);s.dbl=false;return s},
+ apply(s0,m,roll){const s=copy(s0),t=s.t,o=other(t);
+  if(m==='roll'){s.d=roll?[...roll]:[die(),die()];s.show=[...s.d];s.dbl=s.d[0]===6&&s.d[1]===6;s.msg=`${TEAM[t]} rolled ${s.d[0]} and ${s.d[1]}`;return this.settle(s)}
+  const[a,b]=m.split('-'),v=+a.slice(1),i=+b;s.d.splice(s.d.indexOf(v),1);s[t][i]=s[t][i]<0?0:s[t][i]+v;const p=s[t][i];s.msg=`${TEAM[t]} played ${v}`;
   if(p===56)s.msg=`${TEAM[t]} got a piece home`;
-  else if(p<=50&&!SAFE.includes(abs(t,p)))s[o]=s[o].map(q=>q>=0&&q<=50&&abs(o,q)===abs(t,p)?(s.msg=`${TEAM[t]} sent a ${TEAM[o]} piece home!`,-1):q);
-  s.d=null;if(d!==6)s.t=o;return s},
- over:s=>{for(const t of['R','G'])if(s[t].filter(p=>p===56).length>=2)return{w:t,why:'Two pieces home'};return null},
+  else if(p<=50&&!SAFE.includes(abs(t,p,i)))s[o]=s[o].map((q,j)=>q>=0&&q<=50&&abs(o,q,j)===abs(t,p,i)?(s.msg=`${TEAM[t]} sent a ${TEAM[o]} piece home!`,-1):q);
+  return this.over(s)?s:this.settle(s)},
+ over:s=>{for(const t of['R','G'])if(s[t].filter(p=>p===56).length>=s.goal)return{w:t,why:`${s.goal} pieces home`};return null},
  note:s=>s.msg,
- svg(s,o){let h='<rect width="15" height="15" fill="#f6f7f9"/>';const box=(x,y,f)=>`<rect x="${x}" y="${y}" width="6" height="6" fill="${f}"/>`;
-  h+=box(0,0,COL.R)+box(9,9,COL.G)+box(9,0,'#c3c9d2')+box(0,9,'#c3c9d2');
-  for(const[x,y]of[[0,0],[9,9]])h+=`<rect x="${x+1}" y="${y+1}" width="4" height="4" rx=".5" fill="#fff"/>`;
-  for(const[x,y]of[[12,3],[3,12]])h+=`<path transform="translate(${x} ${y})" d="M0-2.100L1.200-.6H.7L1.700.9H-1.700L-.7-.6H-1.200ZM-.3.9H.3V1.700H-.3Z" fill="#8d97a6"/>`;
-  TR.forEach(([r,c],i)=>{h+=`<rect x="${c}" y="${r}" width="1" height="1" fill="${i===0?COL.R:i===26?COL.G:'#fff'}" stroke="#8d97a6" stroke-width=".05"/>`;
-   if(SAFE.includes(i)&&i%26)h+=`<path transform="translate(${c+.5} ${r+.52}) scale(.36)" d="M0-1L.29-.31L1-.25L.45.2L.62.95L0 .55L-.62.95L-.45.2L-1-.25L-.29-.31Z" fill="#c3c9d2"/>`});
-  for(let k=1;k<6;k++)h+=`<rect x="${k}" y="7" width="1" height="1" fill="${COL.R}" stroke="#fff" stroke-width=".05"/><rect x="${14-k}" y="7" width="1" height="1" fill="${COL.G}" stroke="#fff" stroke-width=".05"/>`;
-  h+=`<path d="M6 6h3L7.500 7.500zM6 9h3L7.500 7.500z" fill="#c3c9d2"/><path d="M6 6v3l1.500-1.500z" fill="${COL.R}"/><path d="M9 6v3L7.500 7.500z" fill="${COL.G}"/>`;
-  const ms=o.live&&s.d!==null?this.moves(s):[],at={};
-  for(const t of['R','G'])s[t].forEach((p,i)=>{const[r,c]=where(t,p,i),k=p<0?t+i:r+','+c;(at[k]??=[]).push([t,i,r,c])});
-  for(const g of Object.values(at))g.forEach(([t,i,r,c],j)=>{const n=g.length,x=c+.5+(n>1?(j%2?.2:-.2):0),y=r+.5+(n>2?(j>1?.2:-.2):0),on=t===s.t&&ms.includes(String(i));
-   h+=disc(x,y,n>1?.27:.38,t)+(on?`<circle cx="${x}" cy="${y}" r=".5" fill="none" stroke="${HI}" stroke-width=".14" pointer-events="none"/><circle data-c="${i}" cx="${x}" cy="${y}" r=".62" fill="transparent"/>`:'')});
+ svg(s,o){let h='<rect width="15" height="15" fill="#f6f7f9"/>';
+  for(const k in YD){const[r,c]=YD[k];h+=`<rect x="${c-1}" y="${r-1}" width="6" height="6" fill="${HC[k]}"/><rect x="${c}" y="${r}" width="4" height="4" rx=".5" fill="#fff"/>`}
+  TR.forEach(([r,c],i)=>{h+=`<rect x="${c}" y="${r}" width="1" height="1" fill="${HC[i]||'#fff'}" stroke="#8d97a6" stroke-width=".05"/>`;
+   if(SAFE.includes(i)&&i%13)h+=`<path transform="translate(${c+.5} ${r+.52}) scale(.36)" d="M0-1L.29-.31L1-.25L.45.2L.62.95L0 .55L-.62.95L-.45.2L-1-.25L-.29-.31Z" fill="#c3c9d2"/>`});
+  const lane=(x,y,f)=>`<rect x="${x}" y="${y}" width="1" height="1" fill="${f}" stroke="#fff" stroke-width=".05"/>`;
+  for(let k=1;k<6;k++)h+=lane(k,7,HC[0])+lane(7,k,HC[13])+lane(14-k,7,HC[26])+lane(7,14-k,HC[39]);
+  h+=`<path d="M6 6v3l1.5-1.5z" fill="${HC[0]}"/><path d="M6 6h3L7.5 7.5z" fill="${HC[13]}"/><path d="M9 6v3L7.5 7.5z" fill="${HC[26]}"/><path d="M6 9h3L7.5 7.5z" fill="${HC[39]}"/>`;
+  const from=o.live&&s.d?(this.force(s)??o.sel):null,go=from?targets(this.moves(s),from):new Set,at={};
+  for(const t of['R','G'])s[t].forEach((p,i)=>{const[r,c]=where(t,p,i);(at[r+','+c]??=[]).push([t,i,r,c])});
+  for(const g of Object.values(at))g.forEach(([t,i,r,c],j)=>{const n=g.length,q=n>1?.23:0,x=c+.5+(j%2?q:-q),y=r+.5+(n>2?(j%4>1?q:-q):0),on=t===s.t&&go.has(String(i));
+   h+=disc(x,y,n>1?.25:.38,t,'',HC[hs(t,i)])+(on?`<circle cx="${x}" cy="${y}" r="${n>1?.36:.52}" fill="none" stroke="#0a0f1c" stroke-width=".13" stroke-dasharray=".3 .13" pointer-events="none"/><circle data-c="${i}" cx="${x}" cy="${y}" r="${n>1?.42:.62}" fill="transparent"/>`:'')});
   return wrap(15,15,h)+this.dice(s,o)},
- dice(s,o){const r=o.live&&s.d===null,pip=PIP[s.show].map(i=>`<circle cx="${10+i%3*10}" cy="${10+(i/3|0)*10}" r="3.6" fill="#0a0f1c"/>`).join('');
-  return`<div class="dice"><svg viewBox="0 0 40 40" width="52" height="52"><rect x="1" y="1" width="38" height="38" rx="8" fill="#fff" stroke="${COL[s.t]}" stroke-width="3"/>${pip}</svg>${r?`<button data-c="roll" class="pri">Roll the die</button>`:o.live?'<b>Tap a ringed piece</b>':''}</div>`}};
+ face:(v,sz=40)=>`<svg viewBox="0 0 40 40" width="${sz}" height="${sz}" aria-hidden="true"><rect x="1" y="1" width="38" height="38" rx="8" fill="#fff" stroke="#0a0f1c" stroke-width="1.5"/>${PIP[v].map(i=>`<circle cx="${10+i%3*10}" cy="${10+(i/3|0)*10}" r="3.6" fill="#0a0f1c"/>`).join('')}</svg>`,
+ dice(s,o){const left=s.d?[...s.d]:[],u=this.use(s),f=this.force(s),pick=o.live&&s.d&&!f;
+  const d=s.show.map(v=>{const k=left.indexOf(v),has=k>=0;if(has)left.splice(k,1);const on=has&&('d'+v===f||'d'+v===o.sel);return`<button class="die ${s.d&&!has?'used':''} ${on&&o.live?'on':''}" ${pick&&has&&u.includes(v)?`data-c="d${v}"`:'disabled'} aria-label="Die showing ${v}">${this.face(v,54)}</button>`}).join('');
+  return`<div class="dice">${d}${!o.live?'':s.d===null?'<button data-c="roll" class="pri">Roll the dice</button>':`<b>${f||o.sel?'Tap a ringed piece':'Tap a die, then a piece'}</b>`}</div>`}};
 
 /* ---------- ayo: 12 pits, capture twos and threes ---------- */
 const side=t=>t==='R'?[0,1,2,3,4,5]:[6,7,8,9,10,11],sum=(s,t)=>side(t).reduce((a,i)=>a+s.p[i],0);

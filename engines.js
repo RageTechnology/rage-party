@@ -73,7 +73,7 @@ const HS={R:[0,26],G:[13,39]},HC={0:COL.R,26:'#f2b92c',13:COL.G,39:'#1c5fa8'},YD
 const SAFE=[0,8,13,21,26,34,39,47],hs=(t,i)=>HS[t][i>>2],abs=(t,p,i)=>(p+hs(t,i))%52;
 const where=(t,p,i)=>{const h=hs(t,i),k=p-50;if(p<0){const[r,c]=YD[h],j=i%4;return[r+.5+(j>>1)*2,c+.5+(j%2)*2]}return p<=50?TR[abs(t,p,i)]:h===0?[7,k]:h===13?[k,7]:h===26?[7,14-k]:[14-k,7]};
 const PIP={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]},ALL=[0,1,2,3,4,5,6,7];
-const ludo={name:'Ludo',rule:'Red team plays the red and yellow houses, Green team plays green and blue. Roll two dice and use each one. A 6 brings a piece out, double six rolls again, and landing on a rival sends it home.',
+const ludo={name:'Ludo',rule:'Red team plays the red and yellow houses, Green team plays green and blue. Roll two dice and use each one. A 6 brings a piece out, and double six rolls again. Eat a rival and it goes back to its house, while your piece leaves the board for 1 point. A piece that gets home is also 1 point. Stars and start squares are safe.',
  init:(f,goal)=>({t:f,d:null,show:[6,6],dbl:false,goal:goal||4,R:Array(8).fill(-1),G:Array(8).fill(-1),msg:''}),turn:s=>s.t,
  can:(s,d)=>ALL.filter(i=>{const p=s[s.t][i];return p<0?d===6:p<56&&p+d<=56}),
  use(s){return s.d?[...new Set(s.d)].filter(v=>this.can(s,v).length):[]},
@@ -84,10 +84,13 @@ const ludo={name:'Ludo',rule:'Red team plays the red and yellow houses, Green te
  apply(s0,m,roll){const s=copy(s0),t=s.t,o=other(t);
   if(m==='roll'){s.d=roll?[...roll]:[die(),die()];s.show=[...s.d];s.dbl=s.d[0]===6&&s.d[1]===6;s.msg=`${TEAM[t]} rolled ${s.d[0]} and ${s.d[1]}`;return this.settle(s)}
   const[a,b]=m.split('-'),v=+a.slice(1),i=+b;s.d.splice(s.d.indexOf(v),1);s[t][i]=s[t][i]<0?0:s[t][i]+v;const p=s[t][i];s.msg=`${TEAM[t]} played ${v}`;
-  if(p===56)s.msg=`${TEAM[t]} got a piece home`;
-  else if(p<=50&&!SAFE.includes(abs(t,p,i)))s[o]=s[o].map((q,j)=>q>=0&&q<=50&&abs(o,q,j)===abs(t,p,i)?(s.msg=`${TEAM[t]} sent a ${TEAM[o]} piece home!`,-1):q);
+  if(p===56)s.msg=`${TEAM[t]} got a piece home for 1 point`;
+  else if(p<=50&&!SAFE.includes(abs(t,p,i))){let ate=0;s[o]=s[o].map((q,j)=>q>=0&&q<=50&&abs(o,q,j)===abs(t,p,i)?(ate++,-1):q);
+   // the eaten piece starts again, and the piece that ate it leaves the board as if it had got home
+   if(ate){s[t][i]=56;s.msg=`${TEAM[t]} ate ${ate>1?ate+' '+TEAM[o]+' pieces':'a '+TEAM[o]+' piece'} for 1 point`}}
   return this.over(s)?s:this.settle(s)},
- over:s=>{for(const t of['R','G'])if(s[t].filter(p=>p===56).length>=s.goal)return{w:t,why:`${s.goal} pieces home`};return null},
+ pts:(s,t)=>s[t].filter(p=>p===56).length,
+ over(s){for(const t of['R','G'])if(this.pts(s,t)>=s.goal)return{w:t,why:`${s.goal} points`};return null},
  note:s=>s.msg,
  svg(s,o){let h='<rect width="15" height="15" fill="#f6f7f9"/>';
   for(const k in YD){const[r,c]=YD[k];h+=`<rect x="${c-1}" y="${r-1}" width="6" height="6" fill="${HC[k]}"/><rect x="${c}" y="${r}" width="4" height="4" rx=".5" fill="#fff"/>`}
@@ -104,7 +107,7 @@ const ludo={name:'Ludo',rule:'Red team plays the red and yellow houses, Green te
  face:(v,sz=40)=>`<svg viewBox="0 0 40 40" width="${sz}" height="${sz}" aria-hidden="true"><rect x="1" y="1" width="38" height="38" rx="8" fill="#fff" stroke="#0a0f1c" stroke-width="1.5"/>${PIP[v].map(i=>`<circle cx="${10+i%3*10}" cy="${10+(i/3|0)*10}" r="3.6" fill="#0a0f1c"/>`).join('')}</svg>`,
  dice(s,o){const left=s.d?[...s.d]:[],u=this.use(s),f=this.force(s),pick=o.live&&s.d&&!f;
   const d=s.show.map(v=>{const k=left.indexOf(v),has=k>=0;if(has)left.splice(k,1);const on=has&&('d'+v===f||'d'+v===o.sel);return`<button class="die ${s.d&&!has?'used':''} ${on&&o.live?'on':''}" ${pick&&has&&u.includes(v)?`data-c="d${v}"`:'disabled'} aria-label="Die showing ${v}">${this.face(v,54)}</button>`}).join('');
-  return`<div class="dice">${d}${!o.live?'':s.d===null?'<button data-c="roll" class="pri">Roll the dice</button>':`<b>${f||o.sel?'Tap a ringed piece':'Tap a die, then a piece'}</b>`}</div>`}};
+  return`<div class="lpts"><span class="chip R">Red ${this.pts(s,'R')}</span><span class="chip G">Green ${this.pts(s,'G')}</span><span>First to ${s.goal} points</span></div><div class="dice">${d}${!o.live?'':s.d===null?'<button data-c="roll" class="pri">Roll the dice</button>':`<b>${f||o.sel?'Tap a ringed piece':'Tap a die, then a piece'}</b>`}</div>`}};
 
 /* ---------- ayo: 12 pits, capture twos and threes ---------- */
 const side=t=>t==='R'?[0,1,2,3,4,5]:[6,7,8,9,10,11],sum=(s,t)=>side(t).reduce((a,i)=>a+s.p[i],0);

@@ -90,7 +90,7 @@ function master(){
   const list=Object.values(T).sort((a,b)=>b.n-a.n);
   const row=t=>`<article class="gc live"><h2>${G[t.type].name}</h2>${G[t.type].svg(t.st,{})}<div class="vs">${['R','G'].map(k=>chip(k,t.seats[k]?.name||'Open seat')).join('')}</div><b>${esc(status(t))}</b><button data-open="${t.id}">${t.status==='done'?'See result':'Show on big screen'}</button></article>`;
   setHTML($('tables'),list.filter(t=>t.status!=='done').map(row).join('')
-   +Object.entries(G).map(([k,g])=>`<article class="gc"><h2>${g.name}</h2><p>${g.rule}</p>${k==='ludo'?'<div class="row"><button data-new="ludo:4">Quick: 4 pieces home</button><button data-new="ludo:8">Full: all 8 home</button></div>':`<button data-new="${k}">Start ${g.name.toLowerCase()}</button>`}</article>`).join('')
+   +Object.entries(G).map(([k,g])=>`<article class="gc"><h2>${g.name}</h2><p>${g.rule}</p>${k==='ludo'?'<div class="row"><button data-new="ludo:4">Quick: first to 4 points</button><button data-new="ludo:8">Full: first to 8 points</button></div>':`<button data-new="${k}">Start ${g.name.toLowerCase()}</button>`}</article>`).join('')
    +list.filter(t=>t.status==='done').map(row).join(''));
   const t=T[focus],on=t;if(!on)focus=null;$('focus').hidden=!on;document.querySelector('.lobby').hidden=!!on;document.querySelector('.lobby').style.display=on?'none':'';
   if(on)setHTML($('focus'),table(t));

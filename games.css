@@ -158,3 +158,4 @@ body[data-v=solo] main,body[data-v=solo] #home,body[data-v=solo] #games,body[dat
 .lr{grid-template-columns:54px minmax(0,1.1fr) minmax(0,1.4fr) minmax(74px,auto)}.sc{white-space:nowrap}
 .wtop,.wstack{width:clamp(104px,min(19vw,19vh),220px)}.wt{gap:clamp(8px,1.5vh,20px)}.wmid figcaption{min-height:2.4em}
 @media(max-width:560px){.lr{grid-template-columns:42px minmax(0,1fr) auto}}
+.lpts{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;font-weight:700;margin-top:10px}.stage .lpts{justify-content:center}.lpts .chip{font-size:19px}.gc .lpts{margin:0}.gc .lpts span:last-child{font-size:14px}
